@@ -1,0 +1,81 @@
+{
+  "cli": {
+    "version": ">= 5.9.1",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "ios": {
+        "resourceClass": "m-medium",
+        "env": {
+          "EXPO_PUBLIC_GOOGLE_URL_SCHEME": "com.googleusercontent.apps.255320444536-fjgkn445u968bhsp7i57fpqquemqbmn5",
+          "EXPO_PUBLIC_BUNDLE_IDENTIFIER": "com.infiniteoptions.everycircle",
+          "EXPO_PUBLIC_APP_NAME": "SmartLinks360",
+          "EXPO_PUBLIC_APP_SLUG": "everycircle",
+          "EXPO_PUBLIC_APPLE_SERVICES_ID": "com.infiniteoptions.everycircle.signin",
+          "EXPO_PUBLIC_IOS_CLIENT_ID": "255320444536-fjgkn445u968bhsp7i57fpqquemqbmn5.apps.googleusercontent.com"
+        }
+      },
+      "android": {
+        "buildType": "apk",
+        "gradleCommand": ":app:assembleDebug",
+        "env": {
+          "ANDROID_NDK_HOME": "/opt/android-ndk",
+          "EXPO_PUBLIC_ANDROID_CLIENT_ID_DEBUG": "255320444536-4qnfvi5bl76dq5gih0qo6dg580sb5g6j.apps.googleusercontent.com"
+        }
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "ios": {
+        "resourceClass": "m-medium",
+        "env": {
+          "EXPO_PUBLIC_GOOGLE_URL_SCHEME": "com.googleusercontent.apps.255320444536-fjgkn445u968bhsp7i57fpqquemqbmn5",
+          "EXPO_PUBLIC_BUNDLE_IDENTIFIER": "com.infiniteoptions.everycircle",
+          "EXPO_PUBLIC_APP_NAME": "SmartLinks360",
+          "EXPO_PUBLIC_APP_SLUG": "everycircle",
+          "EXPO_PUBLIC_APPLE_SERVICES_ID": "com.infiniteoptions.everycircle.signin",
+          "EXPO_PUBLIC_IOS_CLIENT_ID": "255320444536-fjgkn445u968bhsp7i57fpqquemqbmn5.apps.googleusercontent.com"
+        }
+      }
+    },
+    "production": {
+      "environment": "production",
+      "autoIncrement": true,
+      "ios": {
+        "resourceClass": "m-medium",
+        "buildConfiguration": "Release",
+        "distribution": "store",
+        "env": {
+          "EXPO_PUBLIC_GOOGLE_URL_SCHEME": "com.googleusercontent.apps.255320444536-fjgkn445u968bhsp7i57fpqquemqbmn5",
+          "EXPO_PUBLIC_BUNDLE_IDENTIFIER": "com.infiniteoptions.everycircle",
+          "EXPO_PUBLIC_APPLE_SERVICES_ID": "com.infiniteoptions.everycircle.signin",
+          "EXPO_PUBLIC_APP_NAME": "SmartLinks360",
+          "EXPO_PUBLIC_APP_SLUG": "everycircle",
+          "EXPO_PUBLIC_PROJECT_ID": "41f75dab-7e42-4a6c-99dd-afa123482c34",
+          "EXPO_PUBLIC_IOS_CLIENT_ID": "255320444536-fjgkn445u968bhsp7i57fpqquemqbmn5.apps.googleusercontent.com",
+          "EXPO_PUBLIC_WEB_CLIENT_ID": "255320444536-hg6bgpsso4gn08mefu87qpti02fmd0s2.apps.googleusercontent.com",
+          "EXPO_PUBLIC_ANDROID_CLIENT_ID_RELEASE": "255320444536-8tc3rv17rv92dqvb82ofco1b9rodg8hn.apps.googleusercontent.com",
+          "EXPO_PUBLIC_API_STAGE": "production"
+        }
+      },
+      "android": {
+        "distribution": "store",
+        "env": {
+          "EXPO_PUBLIC_APP_NAME": "SmartLinks360",
+          "EXPO_PUBLIC_APP_SLUG": "everycircle",
+          "EXPO_PUBLIC_PROJECT_ID": "41f75dab-7e42-4a6c-99dd-afa123482c34",
+          "EXPO_PUBLIC_ANDROID_CLIENT_ID_RELEASE": "255320444536-8tc3rv17rv92dqvb82ofco1b9rodg8hn.apps.googleusercontent.com",
+          "EXPO_PUBLIC_BUNDLE_IDENTIFIER": "com.infiniteoptions.everycircle",
+          "EXPO_PUBLIC_WEB_CLIENT_ID": "255320444536-hg6bgpsso4gn08mefu87qpti02fmd0s2.apps.googleusercontent.com",
+          "EXPO_PUBLIC_API_STAGE": "production"
+        }
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

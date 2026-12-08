@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "888208475048",
+    "project_id": "everycircle-2bc55",
+    "storage_bucket": "everycircle-2bc55.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:888208475048:android:8c69bbd03e5268b71d939d",
+        "android_client_info": {
+          "package_name": "com.infiniteoptions.everycircle"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA9F1qu4Uf_IH_FSpj5F0RomCljh0xAdIk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

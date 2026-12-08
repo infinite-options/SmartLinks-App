@@ -1,0 +1,26 @@
+[build]
+  # Draft / preview deploys → API stage "dev"
+  # Production deploys (git production branch, or `netlify deploy --build --prod`) → "production"
+  # via [context.production] below.
+  # Wrapper loads local .env into the build process (Netlify **** site vars must not win).
+  command = "node scripts/netlify-build.js"
+  publish = "dist"
+
+  [build.environment]
+    EXPO_PUBLIC_API_STAGE = "dev"
+
+# Live site / `netlify deploy --build --prod`
+[context.production]
+  command = "node scripts/netlify-build.js"
+  [context.production.environment]
+    EXPO_PUBLIC_API_STAGE = "production"
+
+# Apple Sign in with Apple: POSTs to Return URL (form_post). netlify/edge-functions/apple-callback.js
+# turns that into a GET so the SPA and expo-web-browser can complete the session.
+
+# SPA fallback: same rule is also in public/_redirects (copied into dist by expo export).
+# Any path (/, /login, /profile, …) serves the app shell so deep links and Apple return URLs work.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

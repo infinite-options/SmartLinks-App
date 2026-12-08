@@ -1,0 +1,171 @@
+# ============================================================
+# SmartLinks360 - Root Git Ignore
+# Covers: Frontend (React Native / Expo), Backend (Python / AWS),
+#         Search services, local development and generated files
+# ============================================================
+
+# ------------------------------------------------------------
+# 1. Dependencies and Package Managers
+# ------------------------------------------------------------
+
+# Node.js
+node_modules/
+.npm/
+.pnp
+.pnp.*
+
+# Node package lock files (only if intentionally not shared)
+# yarn.lock
+
+# Python dependencies
+__pycache__/
+*.py[cod]
+*$py.class
+pip-wheel-metadata/
+
+# Python virtual environments
+venv/
+.venv/
+env/
+ENV/
+sf_env/
+.venv_ec/
+py310venv*/
+py312venv*/
+
+# ------------------------------------------------------------
+# 2. Frontend - React Native / Expo
+# ------------------------------------------------------------
+
+# Expo
+.expo/
+dist/
+web-build/
+.netlify/
+
+# Metro
+.metro-health-check*
+.metro-cache/
+
+# Native build directories
+ios/
+android/
+
+# TypeScript
+*.tsbuildinfo
+
+# ------------------------------------------------------------
+# 3. Frontend - Native Credentials and Certificates
+# ------------------------------------------------------------
+
+*.orig.*
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+
+# ------------------------------------------------------------
+# 4. Frontend - Stripe and Payment Files
+# ------------------------------------------------------------
+
+StripePayment.js
+STRIPE_IMPLEMENTATION_GUIDE.md
+StripePayment.md
+
+# ------------------------------------------------------------
+# 5. Backend - Python / AWS / Zappa
+# ------------------------------------------------------------
+
+# Zappa deployment configuration and generated files
+zappa_settings.json
+zappa*
+
+# Keep the Lambda cryptography helper
+!zappa_prebuild.py
+
+# AWS and application build directories
+build/
+lambda_build/
+
+# ------------------------------------------------------------
+# 6. Search Services and Machine Learning
+# ------------------------------------------------------------
+
+# Hugging Face model cache
+.hf_cache/
+
+# ------------------------------------------------------------
+# 7. Backend - Local Configuration and Secrets
+# ------------------------------------------------------------
+
+# Environment files and variants
+.env*
+env_file.py
+
+# API keys and credentials
+api_key.py
+env_keys.py
+bing_api_key.py
+secrets.json
+
+# AWS / local configuration
+.python-version
+
+# ------------------------------------------------------------
+# 8. Backend - Temporary and Test Files
+# ------------------------------------------------------------
+
+test.py
+sample.py
+sms_try.py
+twilio_check.py
+
+# ------------------------------------------------------------
+# 9. Logs, Archives and Generated Files
+# ------------------------------------------------------------
+
+*.log
+logs/
+*.zip
+
+# ------------------------------------------------------------
+# 10. Local Scripts and Configuration Files
+# ------------------------------------------------------------
+
+*.sh
+*.plist
+
+# ------------------------------------------------------------
+# 11. IDEs and Editors
+# ------------------------------------------------------------
+
+.vscode/
+.idea/
+*.iml
+
+# ------------------------------------------------------------
+# 12. Operating System Files
+# ------------------------------------------------------------
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Windows
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# ------------------------------------------------------------
+# 13. Local Backup Files
+# ------------------------------------------------------------
+
+*.bak
+*.tmp
+*.swp
+*~
