@@ -2,10 +2,14 @@ import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 
 /** Pill badges for tax, shipping, returnable, qty — matches ProductCard attribute badges. */
-export default function ProfileItemAttributeBadges({ badges, darkMode = false, style }) {
+export default function ProfileItemAttributeBadges({ badges, darkMode = false, style, softSurfaceColor = null }) {
   if (!badges?.length) return null;
 
-  const badgeStyle = [styles.badge, darkMode && styles.badgeDark];
+  const badgeStyle = [
+    styles.badge,
+    darkMode && styles.badgeDark,
+    softSurfaceColor && !darkMode ? { backgroundColor: softSurfaceColor, borderColor: softSurfaceColor } : null,
+  ];
   const labelStyle = [styles.label, darkMode && styles.labelDark];
   const valueStyle = [styles.value, darkMode && styles.valueDark];
 

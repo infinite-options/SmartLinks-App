@@ -9,14 +9,21 @@ import NoBountyIcon from "./NoBountyIcon";
 import BountyInfoTooltip from "./BountyInfoTooltip";
 import ProfileItemAttributeBadges from "./ProfileItemAttributeBadges";
 
-function MetricBox({ columnLabel, value, subtext, darkMode, align = "left" }) {
+function MetricBox({ columnLabel, value, subtext, darkMode, align = "left", softSurfaceColor = null }) {
   const alignStyle = align === "center" ? styles.metricAlignCenter : align === "right" ? styles.metricAlignRight : null;
   const alignTextStyle = align === "center" ? styles.metricTextCenter : align === "right" ? styles.metricTextRight : null;
   const showNoBounty = columnLabel === "Bounty" && !value && !subtext;
   if (!value && !subtext && !showNoBounty) return null;
   const isBounty = columnLabel === "Bounty";
   return (
-    <View style={[styles.metricBox, darkMode && styles.metricBoxDark, alignStyle]}>
+    <View
+      style={[
+        styles.metricBox,
+        darkMode && styles.metricBoxDark,
+        softSurfaceColor && !darkMode ? { backgroundColor: softSurfaceColor } : null,
+        alignStyle,
+      ]}
+    >
       <View style={[styles.metricLabelRow, alignStyle]}>
         <Text style={[styles.metricLabel, darkMode && styles.metricLabelDark, isBounty && styles.metricLabelWithInfo]}>{columnLabel}</Text>
         {isBounty ? <BountyInfoTooltip perspective='referrer' darkMode={darkMode} placement={align === "right" ? "left" : "right"} /> : null}
@@ -45,7 +52,7 @@ const METRIC_ALIGN = {
 };
 
 /** Seeking metrics (2–3 columns), schedule, and location — matches profile/search card mockup. */
-export default function SeekingCardDetails({ seeking, darkMode = false, style, metaTextStyle }) {
+export default function SeekingCardDetails({ seeking, darkMode = false, style, metaTextStyle, aboveBounty = null, softSurfaceColor = null, softLineColor = null }) {
   const layout = getSeekingCardLayout(seeking);
   // Opened from the Feed (or the map / a shared link): the facts card above already shows the place and
   // In-Person / Online, so only the dates stay here. Opened anywhere else, everything shows as before.
@@ -66,15 +73,34 @@ export default function SeekingCardDetails({ seeking, darkMode = false, style, m
   return (
     <View style={[styles.container, style]}>
       {layout.metrics.length > 0 ? (
-        <View style={styles.metricsRow}>
-          {layout.metrics.map((col) => (
-            <MetricBox key={col.label} columnLabel={col.label} value={col.value} subtext={col.subtext} darkMode={darkMode} align={METRIC_ALIGN[col.label] || "left"} />
-          ))}
+        <View>
+          {aboveBounty ? <View style={styles.aboveBounty}>{aboveBounty}</View> : null}
+          <View style={styles.metricsRow}>
+            {layout.metrics.map((col) => (
+              <MetricBox
+                key={col.label}
+                columnLabel={col.label}
+                value={col.value}
+                subtext={col.subtext}
+                darkMode={darkMode}
+                align={METRIC_ALIGN[col.label] || "left"}
+                softSurfaceColor={softSurfaceColor}
+              />
+            ))}
+          </View>
         </View>
+      ) : aboveBounty ? (
+        <View style={styles.aboveBounty}>{aboveBounty}</View>
       ) : null}
 
       {showWhenWhere ? (
-        <View style={[styles.whenWhereSection, darkMode && styles.whenWhereSectionDark]}>
+        <View
+          style={[
+            styles.whenWhereSection,
+            darkMode && styles.whenWhereSectionDark,
+            softLineColor && !darkMode ? { borderTopColor: softLineColor } : null,
+          ]}
+        >
           {layout.whenWhere.start || layout.whenWhere.end ? (
             <View style={styles.whenWhereLine}>
               <Ionicons name='calendar-outline' size={14} color={darkMode ? "#999" : "#666"} style={styles.lineIcon} />
@@ -92,7 +118,13 @@ export default function SeekingCardDetails({ seeking, darkMode = false, style, m
                 <View style={styles.locationCluster} />
               )}
               {modeLabel ? (
-                <View style={[styles.modeBadge, darkMode && styles.modeBadgeDark]}>
+                <View
+                  style={[
+                    styles.modeBadge,
+                    darkMode && styles.modeBadgeDark,
+                    softSurfaceColor && !darkMode ? { backgroundColor: softSurfaceColor } : null,
+                  ]}
+                >
                   <Text style={[styles.modeBadgeText, darkMode && styles.modeBadgeTextDark]}>{modeLabel}</Text>
                 </View>
               ) : null}
@@ -102,8 +134,16 @@ export default function SeekingCardDetails({ seeking, darkMode = false, style, m
       ) : null}
 
       {layout.attributeBadges?.length || layout.refundPolicyLine ? (
-        <View style={[styles.fulfillmentSection, darkMode && styles.fulfillmentSectionDark]}>
-          {layout.attributeBadges?.length ? <ProfileItemAttributeBadges badges={layout.attributeBadges} darkMode={darkMode} /> : null}
+        <View
+          style={[
+            styles.fulfillmentSection,
+            darkMode && styles.fulfillmentSectionDark,
+            softLineColor && !darkMode ? { borderTopColor: softLineColor } : null,
+          ]}
+        >
+          {layout.attributeBadges?.length ? (
+            <ProfileItemAttributeBadges badges={layout.attributeBadges} darkMode={darkMode} softSurfaceColor={softSurfaceColor} />
+          ) : null}
           {layout.refundPolicyLine ? (
             <Text style={[styles.refundPolicyLine, rowTextStyle]} numberOfLines={3}>
               Refund policy: {layout.refundPolicyLine}
@@ -119,6 +159,10 @@ const styles = StyleSheet.create({
   container: {
     marginTop: 10,
     gap: 0,
+  },
+  aboveBounty: {
+    alignItems: "flex-end",
+    marginBottom: 6,
   },
   metricsRow: {
     flexDirection: "row",

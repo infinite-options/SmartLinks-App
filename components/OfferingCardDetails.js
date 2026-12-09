@@ -11,14 +11,21 @@ import ProfileItemAttributeBadges from "./ProfileItemAttributeBadges";
 import { parseOfferingLinks, openOfferingLink, getOfferingLinkDisplayText } from "../utils/offeringLinks";
 import { getSkedulBadge } from "./SkedulEventName";
 
-function MetricBox({ columnLabel, value, subtext, darkMode, align = "left" }) {
+function MetricBox({ columnLabel, value, subtext, darkMode, align = "left", softSurfaceColor = null }) {
   const showNoBounty = columnLabel === "Bounty" && !value && !subtext;
   if (!value && !subtext && !showNoBounty) return null;
   const alignStyle = align === "center" ? styles.metricAlignCenter : align === "right" ? styles.metricAlignRight : null;
   const alignTextStyle = align === "center" ? styles.metricTextCenter : align === "right" ? styles.metricTextRight : null;
   const isBounty = columnLabel === "Bounty";
   return (
-    <View style={[styles.metricBox, darkMode && styles.metricBoxDark, alignStyle]}>
+    <View
+      style={[
+        styles.metricBox,
+        darkMode && styles.metricBoxDark,
+        softSurfaceColor && !darkMode ? { backgroundColor: softSurfaceColor } : null,
+        alignStyle,
+      ]}
+    >
       {columnLabel ? (
         <View style={[styles.metricLabelRow, alignStyle]}>
           <Text style={[styles.metricLabel, darkMode && styles.metricLabelDark, isBounty && styles.metricLabelWithInfo]}>{columnLabel}</Text>
@@ -52,7 +59,17 @@ const LIST_METRIC_ALIGN = {
  * Offering metrics, when/where, and fulfillment — list (Search) or detail (full) variant.
  * showSkedul adds the attached Skedul event as a badge beside Returnable (Profile / Edit Profile).
  */
-export default function OfferingCardDetails({ offering, darkMode = false, style, metaTextStyle, variant = "detail", showSkedul = false }) {
+export default function OfferingCardDetails({
+  offering,
+  darkMode = false,
+  style,
+  metaTextStyle,
+  variant = "detail",
+  showSkedul = false,
+  aboveBounty = null,
+  softSurfaceColor = null,
+  softLineColor = null,
+}) {
   const baseLayout = getOfferingCardLayout(offering);
   const skedulBadge = showSkedul ? getSkedulBadge(offering) : null;
   const layout = skedulBadge ? { ...baseLayout, attributeBadges: [...(baseLayout.attributeBadges || []), skedulBadge] } : baseLayout;
@@ -75,7 +92,14 @@ export default function OfferingCardDetails({ offering, darkMode = false, style,
   const rowTextStyle = [styles.metaRowText, darkMode && styles.metaRowTextDark, metaTextStyle];
 
   const fulfillmentBlock = hasFulfillment ? (
-    <View style={[styles.fulfillmentSection, variant === "list" && styles.listFulfillmentSection, variant === "list" && darkMode && styles.listFulfillmentSectionDark]}>
+    <View
+      style={[
+        styles.fulfillmentSection,
+        variant === "list" && styles.listFulfillmentSection,
+        variant === "list" && darkMode && styles.listFulfillmentSectionDark,
+        softLineColor && !darkMode && variant === "list" ? { borderTopColor: softLineColor } : null,
+      ]}
+    >
       {variant === "detail" && (layout.conditionLine || layout.attributeBadges?.length || layout.refundPolicyLine) ? (
         <Text style={[styles.sectionHeader, styles.fulfillmentSectionHeader, darkMode && styles.sectionHeaderDark]}>FULFILLMENT</Text>
       ) : null}
@@ -84,7 +108,9 @@ export default function OfferingCardDetails({ offering, darkMode = false, style,
           Condition: <Text style={[styles.conditionKind, darkMode && styles.conditionKindDark]}>{layout.conditionLine}</Text>
         </Text>
       ) : null}
-      {layout.attributeBadges?.length ? <ProfileItemAttributeBadges badges={layout.attributeBadges} darkMode={darkMode} /> : null}
+      {layout.attributeBadges?.length ? (
+        <ProfileItemAttributeBadges badges={layout.attributeBadges} darkMode={darkMode} softSurfaceColor={softSurfaceColor} />
+      ) : null}
       {layout.refundPolicyLine ? (
         <Text style={[styles.refundPolicyLine, rowTextStyle]} numberOfLines={3}>
           Refund policy: {layout.refundPolicyLine}
@@ -101,7 +127,14 @@ export default function OfferingCardDetails({ offering, darkMode = false, style,
   ].join("");
 
   const whenWhereBlock = showWhenWhere ? (
-    <View style={[styles.section, variant === "list" && styles.listWhenWhereSection, variant === "list" && darkMode && styles.listWhenWhereSectionDark]}>
+    <View
+      style={[
+        styles.section,
+        variant === "list" && styles.listWhenWhereSection,
+        variant === "list" && darkMode && styles.listWhenWhereSectionDark,
+        softLineColor && !darkMode && variant === "list" ? { borderTopColor: softLineColor } : null,
+      ]}
+    >
       {variant === "detail" ? <Text style={[styles.sectionHeader, darkMode && styles.sectionHeaderDark]}>{placeShownAbove ? "WHEN" : "WHEN AND WHERE"}</Text> : null}
       {layout.whenWhere.start || layout.whenWhere.end ? (
         <View style={styles.whenWhereLine}>
@@ -120,7 +153,13 @@ export default function OfferingCardDetails({ offering, darkMode = false, style,
             <View style={styles.locationCluster} />
           )}
           {modeLabel ? (
-            <View style={[styles.modeBadge, darkMode && styles.modeBadgeDark]}>
+            <View
+              style={[
+                styles.modeBadge,
+                darkMode && styles.modeBadgeDark,
+                softSurfaceColor && !darkMode ? { backgroundColor: softSurfaceColor } : null,
+              ]}
+            >
               <Text style={[styles.modeBadgeText, darkMode && styles.modeBadgeTextDark]}>{modeLabel}</Text>
             </View>
           ) : null}
@@ -151,11 +190,24 @@ export default function OfferingCardDetails({ offering, darkMode = false, style,
     ) : null;
 
   const metricsRow = hasMetrics ? (
-    <View style={styles.metricsRow}>
-      {metricColumns.map((col) => (
-        <MetricBox key={col.label} columnLabel={col.label} value={col.value} subtext={col.subtext} darkMode={darkMode} align={LIST_METRIC_ALIGN[col.label] || "left"} />
-      ))}
+    <View>
+      {aboveBounty ? <View style={styles.aboveBounty}>{aboveBounty}</View> : null}
+      <View style={styles.metricsRow}>
+        {metricColumns.map((col) => (
+          <MetricBox
+            key={col.label}
+            columnLabel={col.label}
+            value={col.value}
+            subtext={col.subtext}
+            darkMode={darkMode}
+            align={LIST_METRIC_ALIGN[col.label] || "left"}
+            softSurfaceColor={softSurfaceColor}
+          />
+        ))}
+      </View>
     </View>
+  ) : aboveBounty ? (
+    <View style={styles.aboveBounty}>{aboveBounty}</View>
   ) : null;
 
   if (variant === "list") {
@@ -183,6 +235,10 @@ const styles = StyleSheet.create({
   container: {
     marginTop: 10,
     gap: 14,
+  },
+  aboveBounty: {
+    alignItems: "flex-end",
+    marginBottom: 6,
   },
   metricsRow: {
     flexDirection: "row",

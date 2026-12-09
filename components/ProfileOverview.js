@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Linking } from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Linking, Image } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { SL } from "../config/smartLinksTheme";
 import { sanitizeText } from "../utils/textSanitizer";
@@ -27,13 +27,36 @@ export const PROFILE_TABS = [
   { key: "reviews", label: "Reviews" },
 ];
 
-function StatCell({ icon, value, label, iconColor = SL.blue, hint }) {
-  return (
-    <View style={styles.statCell} accessibilityLabel={`${label}: ${value}`} accessibilityHint={hint} accessibilityRole='text'>
-      <Ionicons name={icon} size={16} color={iconColor} />
+function StatCell({ icon, iconSource, value, label, iconColor = SL.blue, hint, onPress }) {
+  const content = (
+    <>
+      {iconSource ? (
+        <Image source={iconSource} style={styles.statIconImage} resizeMode='contain' tintColor={iconColor} />
+      ) : (
+        <Ionicons name={icon} size={16} color={iconColor} />
+      )}
       <Text style={styles.statValue}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
-    </View>
+    </>
+  );
+  if (typeof onPress !== "function") {
+    return (
+      <View style={styles.statCell} accessibilityLabel={`${label}: ${value}`} accessibilityHint={hint} accessibilityRole='text'>
+        {content}
+      </View>
+    );
+  }
+  return (
+    <TouchableOpacity
+      style={styles.statCell}
+      onPress={onPress}
+      accessibilityRole='button'
+      accessibilityLabel={`${label}: ${value}`}
+      accessibilityHint={hint}
+      activeOpacity={0.7}
+    >
+      {content}
+    </TouchableOpacity>
   );
 }
 
@@ -52,9 +75,21 @@ function SectionAddButton({ onPress, label }) {
       accessibilityRole='button'
       accessibilityLabel={label || "Edit section"}
       activeOpacity={0.7}
+      style={styles.sectionAddHit}
     >
       <Text style={styles.sectionAddPlus}>+</Text>
     </TouchableOpacity>
+  );
+}
+
+function SectionTitle({ title, titleStyle, numberOfLines, onAdd, addLabel }) {
+  return (
+    <View style={styles.sectionTitleRow}>
+      <Text style={titleStyle} numberOfLines={numberOfLines}>
+        {title}
+      </Text>
+      <SectionAddButton onPress={onAdd} label={addLabel} />
+    </View>
   );
 }
 
@@ -65,10 +100,13 @@ function ChecklistCard({ title, icon, iconColor, softBg, items, emptyText, check
         <View style={[styles.splitIconWrap, { backgroundColor: softBg }]}>
           <Ionicons name={icon} size={16} color={iconColor} />
         </View>
-        <Text style={styles.splitTitle} numberOfLines={2}>
-          {title}
-        </Text>
-        <SectionAddButton onPress={onAdd} label={`Edit ${title}`} />
+        <SectionTitle
+          title={title}
+          titleStyle={styles.splitTitle}
+          numberOfLines={2}
+          onAdd={onAdd}
+          addLabel={`Edit ${title}`}
+        />
       </View>
       {items.length === 0 ? (
         <Text style={styles.emptySplit}>{emptyText}</Text>
@@ -120,6 +158,10 @@ export default function ProfileOverview({
   onEditProfile,
   /** Own-profile only: open Edit Profile focused on a section key (profile, interests, capabilities, …). */
   onEditSection,
+  /** Opens the Connections page from the Links stat. */
+  onLinksPress,
+  /** Opens the Events page from the Events stat. */
+  onEventsPress,
   stats,
   offerTitles = [],
   needTitles = [],
@@ -136,6 +178,10 @@ export default function ProfileOverview({
   identityOnly = false,
   /** Optional content under the MiniCard avatar (e.g. Visible/Hide + Upload in Edit Profile). */
   underAvatar: underAvatarProp = null,
+  /** Soft fill for pills / inset surfaces (Profile palette experiment). */
+  softSurfaceColor = null,
+  /** Divider color matching the page background. */
+  softLineColor = null,
 }) {
   const canEditSections = isCurrentUserProfile && typeof onEditSection === "function";
   const [aboutExpanded, setAboutExpanded] = useState(false);
@@ -196,9 +242,15 @@ export default function ProfileOverview({
 
         {/* Stats — single row on all screen sizes */}
         {!identityOnly ? (
-          <View style={styles.statsRow}>
-            <StatCell icon='people-outline' value={stats?.connections ?? "—"} label='Connections' hint='Level 1 people in your Circles' />
-            <StatCell icon='calendar-outline' value={stats?.events ?? "—"} label='Events' hint='Events you have attended' />
+          <View style={[styles.statsRow, softLineColor ? { borderTopColor: softLineColor } : null]}>
+            <StatCell
+              iconSource={require("../assets/connect.png")}
+              value={stats?.connections ?? "—"}
+              label='Links'
+              hint='Level 1 people in your Circles'
+              onPress={onLinksPress}
+            />
+            <StatCell icon='calendar-outline' value={stats?.events ?? "—"} label='Events' hint='Events you have attended' onPress={onEventsPress} />
             <StatCell
               icon='git-network-outline'
               value={stats?.introductions ?? "—"}
@@ -255,8 +307,12 @@ export default function ProfileOverview({
               <View style={[styles.splitIconWrap, { backgroundColor: SL.blueSoft }]}>
                 <Ionicons name='person' size={16} color={SL.blue} />
               </View>
-              <Text style={[styles.cardTitle, { flex: 1 }]}>{aboutCardTitle}</Text>
-              <SectionAddButton onPress={canEditSections ? () => onEditSection("profile") : undefined} label='Edit About Me' />
+              <SectionTitle
+                title={aboutCardTitle}
+                titleStyle={styles.cardTitle}
+                onAdd={canEditSections ? () => onEditSection("profile") : undefined}
+                addLabel='Edit About Me'
+              />
             </View>
             {shortBio ? (
               <>
@@ -272,7 +328,13 @@ export default function ProfileOverview({
               <Text style={styles.emptySplit}>{isCurrentUserProfile ? "Add a short bio in Edit Profile." : "No bio yet."}</Text>
             )}
             {socialLinks.length > 0 ? (
-              <View style={[styles.aboutSocialBlock, shortBio ? styles.aboutSocialBlockSpaced : null]}>
+              <View
+                style={[
+                  styles.aboutSocialBlock,
+                  shortBio ? styles.aboutSocialBlockSpaced : null,
+                  shortBio && softLineColor ? { borderTopColor: softLineColor } : null,
+                ]}
+              >
                 {socialLinks.map((link) => {
                   const title = String(link.title || link.label || "").trim();
                   // Title preferred; fall back to URL text only when title is empty.
@@ -329,20 +391,24 @@ export default function ProfileOverview({
               <View style={[styles.splitIconWrap, { backgroundColor: SL.blueSoft }]}>
                 <Ionicons name='star' size={16} color={SL.blue} />
               </View>
-              <Text style={[styles.cardTitle, { flex: 1 }]}>{interestsCardTitle}</Text>
-              <SectionAddButton onPress={canEditSections ? () => onEditSection("interests") : undefined} label='Edit Interests' />
+              <SectionTitle
+                title={interestsCardTitle}
+                titleStyle={styles.cardTitle}
+                onAdd={canEditSections ? () => onEditSection("interests") : undefined}
+                addLabel='Edit Interests'
+              />
             </View>
             {interestTags.length === 0 ? (
               <Text style={styles.emptySplit}>{isCurrentUserProfile ? "Add interests in Edit Profile." : "No interests listed."}</Text>
             ) : (
               <View style={styles.tagsWrap}>
                 {interestTags.slice(0, 5).map((tag) => (
-                  <View key={tag} style={styles.tagPill}>
+                  <View key={tag} style={[styles.tagPill, softSurfaceColor ? { backgroundColor: softSurfaceColor } : null]}>
                     <Text style={styles.tagText}>{tag}</Text>
                   </View>
                 ))}
                 {interestTags.length > 5 ? (
-                  <View style={styles.tagPill}>
+                  <View style={[styles.tagPill, softSurfaceColor ? { backgroundColor: softSurfaceColor } : null]}>
                     <Text style={styles.tagText}>+{interestTags.length - 5}</Text>
                   </View>
                 ) : null}
@@ -357,8 +423,12 @@ export default function ProfileOverview({
                 <View style={[styles.splitIconWrap, { backgroundColor: SL.blueSoft }]}>
                   <Ionicons name='document-text' size={16} color={SL.blue} />
                 </View>
-                <Text style={[styles.cardTitle, { flex: 1 }]}>{resumeCardTitle}</Text>
-                <SectionAddButton onPress={canEditSections ? () => onEditSection("resume") : undefined} label='Edit Resume' />
+                <SectionTitle
+                  title={resumeCardTitle}
+                  titleStyle={styles.cardTitle}
+                  onAdd={canEditSections ? () => onEditSection("resume") : undefined}
+                  addLabel='Edit Resume'
+                />
               </View>
               {resume ? (
                 <TouchableOpacity
@@ -429,10 +499,14 @@ const styles = StyleSheet.create({
     flexWrap: "nowrap",
     justifyContent: "space-between",
     alignItems: "flex-start",
-    borderTopWidth: 1,
+    borderTopWidth: 4,
     borderTopColor: SL.cardBorder,
     paddingTop: 12,
     gap: 2,
+  },
+  statIconImage: {
+    width: 16,
+    height: 16,
   },
   statCell: {
     flexGrow: 1,
@@ -496,16 +570,27 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   cardTitle: {
+    flexShrink: 1,
     fontSize: 15,
     fontWeight: "800",
     color: SL.textPrimary,
+  },
+  sectionTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexShrink: 1,
+    gap: 10,
+  },
+  sectionAddHit: {
+    flexShrink: 0,
+    transform: [{ translateY: -3 }],
   },
   sectionAddPlus: {
     color: SL.blue,
     fontSize: 28,
     fontWeight: "300",
     lineHeight: 28,
-    marginLeft: 2,
+    includeFontPadding: false,
   },
   aboutText: {
     fontSize: 15,
@@ -518,7 +603,7 @@ const styles = StyleSheet.create({
   aboutSocialBlockSpaced: {
     marginTop: 14,
     paddingTop: 12,
-    borderTopWidth: 1,
+    borderTopWidth: 4,
     borderTopColor: SL.cardBorder,
   },
   aboutSocialRow: {
@@ -569,7 +654,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   splitTitle: {
-    flex: 1,
+    flexShrink: 1,
     fontSize: 15,
     fontWeight: "800",
     color: SL.textPrimary,

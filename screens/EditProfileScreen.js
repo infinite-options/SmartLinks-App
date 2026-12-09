@@ -732,7 +732,7 @@ const FOCUS_SECTION_TO_TAB = {
   giftRegistry: "needs",
   seeking: "needs",
   events: "events",
-  social: "experience",
+  social: "overview",
   experience: "experience",
   education: "experience",
   businesses: "businesses",
@@ -2859,39 +2859,7 @@ const EditProfileScreen = ({ route, navigation }) => {
         keyboardShouldPersistTaps='handled'
         showsVerticalScrollIndicator={true}
       >
-        {/* Live preview — MiniCard (Profile page) */}
-        <View style={[styles.previewSection, darkMode && styles.darkPreviewSection, { marginTop: 0, marginBottom: 14 }]}>
-          <Text style={[styles.label, darkMode && styles.darkLabel, { marginBottom: 8 }]}>Profile preview (how you'll appear on your page):</Text>
-          <ProfileOverview
-            key={`profile-preview-${imageUpdateKey}`}
-            user={previewUser}
-            isCurrentUserProfile
-            identityOnly
-            showOnline
-            websiteUrl={linkedInPreviewUrl}
-            underAvatar={
-              <View style={styles.miniCardImageControls}>
-                <View style={styles.miniCardVisibilityWrap}>
-                  <ConnectionVisibilityPicker value={formData.imageVisibility} onChange={setProfileImageVisibility} darkMode={darkMode} allowCircleLevel compactVisibleLabel />
-                </View>
-                <TouchableOpacity onPress={handlePickImage} accessibilityRole='button' accessibilityLabel='Upload Image' style={styles.miniCardUploadBtn}>
-                  <Text style={[styles.uploadLink, darkMode && styles.darkUploadLink, styles.miniCardUploadText]}>Upload Image</Text>
-                </TouchableOpacity>
-              </View>
-            }
-          />
-          {/* Hidden file input for web image upload (triggered from MiniCard controls) */}
-          {Platform.OS === "web" &&
-            React.createElement("input", {
-              ref: fileInputRef,
-              type: "file",
-              accept: "image/*",
-              style: { display: "none" },
-              onChange: handleWebImagePick,
-            })}
-        </View>
-
-        {/* Edit section pills — same style as Profile Overview */}
+        {/* Edit section pills — always at the top; MiniCard only on Overview */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsRow} nestedScrollEnabled>
           {PROFILE_TABS.map((tab) => {
             const active = editTab === tab.key;
@@ -2912,6 +2880,38 @@ const EditProfileScreen = ({ route, navigation }) => {
 
         {editTab === "overview" && (
           <>
+            {/* Live preview — MiniCard (Overview only) */}
+            <View style={[styles.previewSection, darkMode && styles.darkPreviewSection, { marginTop: 0, marginBottom: 14 }]}>
+              <Text style={[styles.label, darkMode && styles.darkLabel, { marginBottom: 8 }]}>Profile preview (how you'll appear on your page):</Text>
+              <ProfileOverview
+                key={`profile-preview-${imageUpdateKey}`}
+                user={previewUser}
+                isCurrentUserProfile
+                identityOnly
+                showOnline
+                websiteUrl={linkedInPreviewUrl}
+                underAvatar={
+                  <View style={styles.miniCardImageControls}>
+                    <View style={styles.miniCardVisibilityWrap}>
+                      <ConnectionVisibilityPicker value={formData.imageVisibility} onChange={setProfileImageVisibility} darkMode={darkMode} allowCircleLevel compactVisibleLabel />
+                    </View>
+                    <TouchableOpacity onPress={handlePickImage} accessibilityRole='button' accessibilityLabel='Upload Image' style={styles.miniCardUploadBtn}>
+                      <Text style={[styles.uploadLink, darkMode && styles.darkUploadLink, styles.miniCardUploadText]}>Upload Image</Text>
+                    </TouchableOpacity>
+                  </View>
+                }
+              />
+              {/* Hidden file input for web image upload (triggered from MiniCard controls) */}
+              {Platform.OS === "web" &&
+                React.createElement("input", {
+                  ref: fileInputRef,
+                  type: "file",
+                  accept: "image/*",
+                  style: { display: "none" },
+                  onChange: handleWebImagePick,
+                })}
+            </View>
+
             <EditProfileSection title='PROFILE' darkMode={darkMode} expanded={sectionOpen.profile} onToggle={() => toggleSection("profile")} containerRef={profileSectionRef}>
               {renderField("First Name", formData.firstName, undefined, "firstName", null)}
               {renderField("Last Name", formData.lastName, undefined, "lastName", null)}
@@ -2922,6 +2922,194 @@ const EditProfileScreen = ({ route, navigation }) => {
               {renderField("State", formData.state, formData.stateVisibility, "state", "stateVisibility")}
               {renderField("Tagline", formData.tagLine, formData.tagLineVisibility, "tagLine", "tagLineVisibility", true, { simple: true })}
               {renderShortBioField()}
+            </EditProfileSection>
+
+            <EditProfileSection title='SOCIAL MEDIA' darkMode={darkMode} expanded={sectionOpen.social} onToggle={() => toggleSection("social")} containerRef={socialSectionRef}>
+              <View>
+                <View style={[styles.labelRow, { marginBottom: 12 }]}>
+                  <View style={styles.sectionTitleRow}>
+                    <Text style={[styles.sectionTitle, darkMode && styles.darkLabel]}>Social Media</Text>
+                    <TouchableOpacity
+                      onPress={() => {
+                        setFormData((prev) => ({
+                          ...prev,
+                          // First added link should surface on Profile unless the user hides it again.
+                          socialVisibility: prev.socialVisibility === "only_me" ? "everyone" : prev.socialVisibility,
+                          socialLinks: [
+                            ...(prev.socialLinks || []),
+                            {
+                              platform: "youtube",
+                              title: "",
+                              label: "YouTube",
+                              icon: "logo-youtube",
+                              url: "",
+                              isPublic: true,
+                              isFixed: false,
+                              storageKey: "",
+                            },
+                          ],
+                        }));
+                        setIsChanged(true);
+                      }}
+                      style={styles.sectionAddButton}
+                      accessibilityRole='button'
+                      accessibilityLabel='Add social link'
+                      activeOpacity={0.7}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                      <Text style={[styles.sectionAddText, darkMode && styles.darkLabel]}>+</Text>
+                    </TouchableOpacity>
+                  </View>
+                  <View style={styles.toggleContainer}>
+                    <ConnectionVisibilityPicker value={formData.socialVisibility} onChange={(level) => handleVisibilityChange("socialVisibility", level)} darkMode={darkMode} simple />
+                  </View>
+                </View>
+
+                {(formData.socialLinks || []).map((link, idx) => {
+                  const meta = socialPlatformMeta(link.platform);
+                  return (
+                    <View key={idx} style={{ marginBottom: 18 }}>
+                      {/* Row 1: Platform (fixed width) + Title (flex) + visibility */}
+                      <View style={styles.socialLinkTopRow}>
+                        {link.isFixed ? (
+                          <View style={styles.socialPlatformBox}>
+                            <Ionicons name={meta.icon} size={16} color={darkMode ? "#aaa" : "#555"} />
+                            <Text style={[styles.socialPlatformLabel, darkMode && styles.darkLabel]} numberOfLines={1}>
+                              {meta.label}
+                            </Text>
+                          </View>
+                        ) : (
+                          <Dropdown
+                            style={[styles.input, styles.overviewInput, darkMode && styles.darkInput, styles.socialPlatformDropdown]}
+                            data={SOCIAL_PLATFORM_OPTIONS}
+                            labelField='label'
+                            valueField='value'
+                            placeholder='Platform'
+                            placeholderStyle={{ color: darkMode ? "#aaa" : SL.textMuted, fontSize: 12, fontStyle: "italic" }}
+                            selectedTextStyle={{ color: darkMode ? "#fff" : "#000", fontSize: 15, fontWeight: "400" }}
+                            containerStyle={{ borderRadius: 10 }}
+                            itemTextStyle={{ fontSize: 15 }}
+                            value={link.platform || "link"}
+                            onChange={(item) => {
+                              setFormData((prev) => {
+                                const updated = [...(prev.socialLinks || [])];
+                                updated[idx] = {
+                                  ...updated[idx],
+                                  platform: item.value,
+                                  icon: item.icon,
+                                  label: item.label,
+                                };
+                                return { ...prev, socialLinks: updated };
+                              });
+                              setIsChanged(true);
+                            }}
+                            renderLeftIcon={() => <Ionicons name={meta.icon} size={16} color={SL.blue} style={{ marginRight: 6 }} />}
+                          />
+                        )}
+
+                        <TextInput
+                          style={[styles.input, styles.overviewInput, darkMode && styles.darkInput, styles.socialTitleInput]}
+                          value={link.title || ""}
+                          onChangeText={(text) => {
+                            setFormData((prev) => {
+                              const updated = [...(prev.socialLinks || [])];
+                              updated[idx] = { ...updated[idx], title: text };
+                              return { ...prev, socialLinks: updated };
+                            });
+                            setIsChanged(true);
+                          }}
+                          placeholder='Title (optional)'
+                          {...overviewPlaceholderProps(darkMode)}
+                          autoCapitalize='words'
+                        />
+
+                        {link.platform === "linkedin" ? (
+                          <TouchableOpacity onPress={() => handleLinkedInExtract(link.url)} disabled={linkedinLoading} style={[IMPORT_BUTTON_STYLE, styles.socialLinkActionBtn]} activeOpacity={0.7}>
+                            {linkedinLoading ? <ActivityIndicator size='small' color={SL.blue} /> : <Text style={IMPORT_BUTTON_TEXT_STYLE}>Import</Text>}
+                          </TouchableOpacity>
+                        ) : null}
+
+                        {!link.isFixed ? (
+                          <TouchableOpacity
+                            onPress={() => {
+                              setFormData((prev) => ({
+                                ...prev,
+                                socialLinks: (prev.socialLinks || []).filter((_, i) => i !== idx),
+                              }));
+                              setIsChanged(true);
+                            }}
+                            style={{ marginLeft: 2 }}
+                          >
+                            <Ionicons name='close-circle' size={22} color={darkMode ? "#888" : "#999"} />
+                          </TouchableOpacity>
+                        ) : null}
+
+                        <View style={styles.toggleContainer}>
+                          <ConnectionVisibilityPicker
+                            value={visibilityFromIsPublic(!!link.isPublic)}
+                            onChange={(level) => {
+                              setFormData((prev) => {
+                                const updated = [...(prev.socialLinks || [])];
+                                updated[idx] = { ...updated[idx], isPublic: level !== "only_me" };
+                                return { ...prev, socialLinks: updated };
+                              });
+                              setIsChanged(true);
+                            }}
+                            darkMode={darkMode}
+                            simple
+                          />
+                        </View>
+                      </View>
+
+                      {/* Row 2: URL */}
+                      <TextInput
+                        style={[styles.input, styles.overviewInput, darkMode && styles.darkInput]}
+                        value={link.url}
+                        onChangeText={(text) => {
+                          setFormData((prev) => {
+                            const updated = [...(prev.socialLinks || [])];
+                            updated[idx] = { ...updated[idx], url: text };
+                            const next = { ...prev, socialLinks: updated };
+                            // Filling a URL while the section is Hidden would look like a failed save on Profile.
+                            if (String(text || "").trim() && prev.socialVisibility === "only_me") {
+                              next.socialVisibility = "everyone";
+                            }
+                            return next;
+                          });
+                          setIsChanged(true);
+                        }}
+                        placeholder={
+                          link.platform === "linkedin"
+                            ? "https://linkedin.com/in/yourprofile"
+                            : link.platform === "youtube"
+                              ? "https://youtube.com/..."
+                              : link.platform === "instagram"
+                                ? "https://instagram.com/yourusername"
+                                : "https://"
+                        }
+                        {...overviewPlaceholderProps(darkMode)}
+                        autoCapitalize='none'
+                        keyboardType='url'
+                      />
+                      {link.platform === "linkedin" && pendingLinkedIn && (
+                        <TouchableOpacity onPress={handleUpdateFromLinkedIn} style={[IMPORT_BUTTON_STYLE, { marginTop: 6, alignSelf: "flex-start" }]} activeOpacity={0.7}>
+                          <Text style={IMPORT_BUTTON_TEXT_STYLE}>Update Education & Experience</Text>
+                        </TouchableOpacity>
+                      )}
+                      {link.platform === "linkedin" && !!linkedinMessage && (
+                        <Text style={{ marginTop: 6, fontSize: 13, color: darkMode ? "#ccc" : "#555" }}>
+                          {linkedinMessage}
+                          {lastImportUndo?.source === "linkedin" && (
+                            <Text onPress={undoLastImport} style={{ color: SL.blue, fontWeight: "600" }}>
+                              {"  "}Undo
+                            </Text>
+                          )}
+                        </Text>
+                      )}
+                    </View>
+                  );
+                })}
+              </View>
             </EditProfileSection>
 
             <EditProfileSection title='INTERESTS' darkMode={darkMode} expanded={sectionOpen.interests} onToggle={() => toggleSection("interests")} containerRef={interestsSectionRef}>
@@ -3180,197 +3368,9 @@ const EditProfileScreen = ({ route, navigation }) => {
           </EditProfileSection>
         )}
 
-        {/* Social Media + Experience + Education */}
+        {/* Experience + Education */}
         {editTab === "experience" && (
           <>
-            <EditProfileSection title='SOCIAL MEDIA' darkMode={darkMode} expanded={sectionOpen.social} onToggle={() => toggleSection("social")} containerRef={socialSectionRef}>
-              <View>
-                <View style={[styles.labelRow, { marginBottom: 12 }]}>
-                  <View style={styles.sectionTitleRow}>
-                    <Text style={[styles.sectionTitle, darkMode && styles.darkLabel]}>Social Media</Text>
-                    <TouchableOpacity
-                      onPress={() => {
-                        setFormData((prev) => ({
-                          ...prev,
-                          // First added link should surface on Profile unless the user hides it again.
-                          socialVisibility: prev.socialVisibility === "only_me" ? "everyone" : prev.socialVisibility,
-                          socialLinks: [
-                            ...(prev.socialLinks || []),
-                            {
-                              platform: "youtube",
-                              title: "",
-                              label: "YouTube",
-                              icon: "logo-youtube",
-                              url: "",
-                              isPublic: true,
-                              isFixed: false,
-                              storageKey: "",
-                            },
-                          ],
-                        }));
-                        setIsChanged(true);
-                      }}
-                      style={styles.sectionAddButton}
-                      accessibilityRole='button'
-                      accessibilityLabel='Add social link'
-                      activeOpacity={0.7}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    >
-                      <Text style={[styles.sectionAddText, darkMode && styles.darkLabel]}>+</Text>
-                    </TouchableOpacity>
-                  </View>
-                  <View style={styles.toggleContainer}>
-                    <ConnectionVisibilityPicker value={formData.socialVisibility} onChange={(level) => handleVisibilityChange("socialVisibility", level)} darkMode={darkMode} simple />
-                  </View>
-                </View>
-
-                {(formData.socialLinks || []).map((link, idx) => {
-                  const meta = socialPlatformMeta(link.platform);
-                  return (
-                    <View key={idx} style={{ marginBottom: 18 }}>
-                      {/* Row 1: Platform (fixed width) + Title (flex) + visibility */}
-                      <View style={styles.socialLinkTopRow}>
-                        {link.isFixed ? (
-                          <View style={styles.socialPlatformBox}>
-                            <Ionicons name={meta.icon} size={16} color={darkMode ? "#aaa" : "#555"} />
-                            <Text style={[styles.socialPlatformLabel, darkMode && styles.darkLabel]} numberOfLines={1}>
-                              {meta.label}
-                            </Text>
-                          </View>
-                        ) : (
-                          <Dropdown
-                            style={[styles.input, styles.overviewInput, darkMode && styles.darkInput, styles.socialPlatformDropdown]}
-                            data={SOCIAL_PLATFORM_OPTIONS}
-                            labelField='label'
-                            valueField='value'
-                            placeholder='Platform'
-                            placeholderStyle={{ color: darkMode ? "#aaa" : SL.textMuted, fontSize: 12, fontStyle: "italic" }}
-                            selectedTextStyle={{ color: darkMode ? "#fff" : "#000", fontSize: 15, fontWeight: "400" }}
-                            containerStyle={{ borderRadius: 10 }}
-                            itemTextStyle={{ fontSize: 15 }}
-                            value={link.platform || "link"}
-                            onChange={(item) => {
-                              setFormData((prev) => {
-                                const updated = [...(prev.socialLinks || [])];
-                                updated[idx] = {
-                                  ...updated[idx],
-                                  platform: item.value,
-                                  icon: item.icon,
-                                  label: item.label,
-                                };
-                                return { ...prev, socialLinks: updated };
-                              });
-                              setIsChanged(true);
-                            }}
-                            renderLeftIcon={() => <Ionicons name={meta.icon} size={16} color={SL.blue} style={{ marginRight: 6 }} />}
-                          />
-                        )}
-
-                        <TextInput
-                          style={[styles.input, styles.overviewInput, darkMode && styles.darkInput, styles.socialTitleInput]}
-                          value={link.title || ""}
-                          onChangeText={(text) => {
-                            setFormData((prev) => {
-                              const updated = [...(prev.socialLinks || [])];
-                              updated[idx] = { ...updated[idx], title: text };
-                              return { ...prev, socialLinks: updated };
-                            });
-                            setIsChanged(true);
-                          }}
-                          placeholder='Title (optional)'
-                          {...overviewPlaceholderProps(darkMode)}
-                          autoCapitalize='words'
-                        />
-
-                        {link.platform === "linkedin" ? (
-                          <TouchableOpacity onPress={() => handleLinkedInExtract(link.url)} disabled={linkedinLoading} style={[IMPORT_BUTTON_STYLE, styles.socialLinkActionBtn]} activeOpacity={0.7}>
-                            {linkedinLoading ? <ActivityIndicator size='small' color={SL.blue} /> : <Text style={IMPORT_BUTTON_TEXT_STYLE}>Import</Text>}
-                          </TouchableOpacity>
-                        ) : null}
-
-                        {!link.isFixed ? (
-                          <TouchableOpacity
-                            onPress={() => {
-                              setFormData((prev) => ({
-                                ...prev,
-                                socialLinks: (prev.socialLinks || []).filter((_, i) => i !== idx),
-                              }));
-                              setIsChanged(true);
-                            }}
-                            style={{ marginLeft: 2 }}
-                          >
-                            <Ionicons name='close-circle' size={22} color={darkMode ? "#888" : "#999"} />
-                          </TouchableOpacity>
-                        ) : null}
-
-                        <View style={styles.toggleContainer}>
-                          <ConnectionVisibilityPicker
-                            value={visibilityFromIsPublic(!!link.isPublic)}
-                            onChange={(level) => {
-                              setFormData((prev) => {
-                                const updated = [...(prev.socialLinks || [])];
-                                updated[idx] = { ...updated[idx], isPublic: level !== "only_me" };
-                                return { ...prev, socialLinks: updated };
-                              });
-                              setIsChanged(true);
-                            }}
-                            darkMode={darkMode}
-                            simple
-                          />
-                        </View>
-                      </View>
-
-                      {/* Row 2: URL */}
-                      <TextInput
-                        style={[styles.input, styles.overviewInput, darkMode && styles.darkInput]}
-                        value={link.url}
-                        onChangeText={(text) => {
-                          setFormData((prev) => {
-                            const updated = [...(prev.socialLinks || [])];
-                            updated[idx] = { ...updated[idx], url: text };
-                            const next = { ...prev, socialLinks: updated };
-                            // Filling a URL while the section is Hidden would look like a failed save on Profile.
-                            if (String(text || "").trim() && prev.socialVisibility === "only_me") {
-                              next.socialVisibility = "everyone";
-                            }
-                            return next;
-                          });
-                          setIsChanged(true);
-                        }}
-                        placeholder={
-                          link.platform === "linkedin"
-                            ? "https://linkedin.com/in/yourprofile"
-                            : link.platform === "youtube"
-                              ? "https://youtube.com/..."
-                              : link.platform === "instagram"
-                                ? "https://instagram.com/yourusername"
-                                : "https://"
-                        }
-                        {...overviewPlaceholderProps(darkMode)}
-                        autoCapitalize='none'
-                        keyboardType='url'
-                      />
-                      {link.platform === "linkedin" && pendingLinkedIn && (
-                        <TouchableOpacity onPress={handleUpdateFromLinkedIn} style={[IMPORT_BUTTON_STYLE, { marginTop: 6, alignSelf: "flex-start" }]} activeOpacity={0.7}>
-                          <Text style={IMPORT_BUTTON_TEXT_STYLE}>Update Education & Experience</Text>
-                        </TouchableOpacity>
-                      )}
-                      {link.platform === "linkedin" && !!linkedinMessage && (
-                        <Text style={{ marginTop: 6, fontSize: 13, color: darkMode ? "#ccc" : "#555" }}>
-                          {linkedinMessage}
-                          {lastImportUndo?.source === "linkedin" && (
-                            <Text onPress={undoLastImport} style={{ color: SL.blue, fontWeight: "600" }}>
-                              {"  "}Undo
-                            </Text>
-                          )}
-                        </Text>
-                      )}
-                    </View>
-                  );
-                })}
-              </View>
-            </EditProfileSection>
-
             <EditProfileSection title='EXPERIENCE' darkMode={darkMode} expanded={sectionOpen.experience} onToggle={() => toggleSection("experience")} containerRef={experienceSectionRef}>
               <ExperienceSection
                 experience={formData.experience}

@@ -316,33 +316,52 @@ function isProfileOfferingVisible(exp, isCurrentUserProfile) {
   return isCurrentUserProfile ? exp.isPublic || isOfferingModeratedBlocked(exp) : exp.isPublic;
 }
 
-/** Collapsible blue section bar; optional + opens Edit Profile for that section. */
-function ProfileCollapsibleHeader({ title, expanded, onToggle, onAdd, rightExtra = null, addAccessibilityLabel }) {
+/** Profile tab section in the Experience card format. Collapse stays on the right. */
+function ExperienceOverviewCard({ title, icon, iconColor, iconBg, expanded, onToggle, onAdd, addLabel, darkMode, headerRight = null, children }) {
   return (
-    <View style={[styles.sectionHeader, { flexDirection: "row", justifyContent: "space-between", alignItems: "center" }]}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}>
-        <TouchableOpacity onPress={onToggle} activeOpacity={0.7} style={{ flexShrink: 1 }}>
-          <Text style={styles.sectionHeaderText}>{title}</Text>
-        </TouchableOpacity>
-        {typeof onAdd === "function" ? (
-          <TouchableOpacity
-            onPress={onAdd}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            accessibilityRole='button'
-            accessibilityLabel={addAccessibilityLabel || `Edit ${title}`}
-          >
-            <Text style={[styles.sectionHeaderText, { fontSize: 28, lineHeight: 28 }]}>+</Text>
+    <View style={[styles.expOverviewCard, darkMode && styles.expOverviewCardDark]}>
+      <View style={[styles.expOverviewHeader, expanded && styles.expOverviewHeaderOpen]}>
+        <View style={[styles.expOverviewIcon, { backgroundColor: iconBg }]}>
+          <Ionicons name={icon} size={16} color={iconColor} />
+        </View>
+        <View style={styles.expOverviewTitleRow}>
+          <TouchableOpacity onPress={onToggle} activeOpacity={0.7} style={styles.expOverviewTitleHit} accessibilityRole='button' accessibilityLabel={expanded ? `Collapse ${title}` : `Expand ${title}`}>
+            <Text style={[styles.expOverviewTitle, darkMode && styles.expOverviewTitleDark]} numberOfLines={2}>
+              {title}
+            </Text>
           </TouchableOpacity>
-        ) : null}
-      </View>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        {rightExtra}
-        <TouchableOpacity onPress={onToggle} activeOpacity={0.7} accessibilityRole='button' accessibilityLabel={expanded ? `Collapse ${title}` : `Expand ${title}`}>
-          <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={20} color='#000' />
+          {typeof onAdd === "function" ? (
+            <TouchableOpacity
+              onPress={onAdd}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole='button'
+              accessibilityLabel={addLabel || `Edit ${title}`}
+              activeOpacity={0.7}
+              style={styles.expOverviewAddHit}
+            >
+              <Text style={styles.expOverviewAddPlus}>+</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+        <View style={styles.expOverviewHeaderSpacer} />
+        {headerRight}
+        <TouchableOpacity
+          onPress={onToggle}
+          activeOpacity={0.7}
+          accessibilityRole='button'
+          accessibilityLabel={expanded ? `Collapse ${title}` : `Expand ${title}`}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={20} color={darkMode ? "#cccccc" : SL.textMuted} />
         </TouchableOpacity>
       </View>
+      {expanded ? children : null}
     </View>
   );
+}
+
+function ProfileSectionEmpty({ darkMode, children }) {
+  return <Text style={[styles.expOverviewEmpty, darkMode && styles.expOverviewEmptyDark]}>{children}</Text>;
 }
 
 const ProfileScreen = ({ route, navigation }) => {
@@ -2124,8 +2143,13 @@ const ProfileScreen = ({ route, navigation }) => {
     referralProfileUid: profileUID || routeProfileUID || undefined,
   };
 
+  // Profile palette: page uses Edit Profile section-header blue; soft boxes/pills use the former page blue; lines match the page.
+  const profilePageBg = darkMode ? "#1a1a1a" : "#D6E6FA";
+  const profileSoftSurface = darkMode ? null : SL.pageBg;
+  const profileLineColor = darkMode ? null : profilePageBg;
+
   return (
-    <View style={[styles.pageContainer, darkMode && styles.darkPageContainer]}>
+    <View style={[styles.pageContainer, { backgroundColor: profilePageBg }, darkMode && styles.darkPageContainer]}>
       {/* Close dropdown when clicking outside */}
       {showRelationshipDropdown && !isWeb && (
         <TouchableWithoutFeedback onPress={() => setShowRelationshipDropdown(false)}>
@@ -2290,13 +2314,13 @@ const ProfileScreen = ({ route, navigation }) => {
         }
       />
 
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: darkMode ? "#1a1a1a" : SL.pageBg }, darkMode && styles.darkSafeArea]}>
+      <SafeAreaView style={[styles.safeArea, { backgroundColor: profilePageBg }, darkMode && styles.darkSafeArea]}>
         <ScrollView
           ref={scrollViewRef}
-          style={[styles.scrollContainer, { backgroundColor: darkMode ? "#1a1a1a" : SL.pageBg }, darkMode && styles.darkScrollContainer]}
+          style={[styles.scrollContainer, { backgroundColor: profilePageBg }, darkMode && styles.darkScrollContainer]}
           contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
           {...(Platform.OS === "web" && {
-            style: [styles.scrollContainer, { backgroundColor: darkMode ? "#1a1a1a" : SL.pageBg }, darkMode && styles.darkScrollContainer, { zIndex: 1 }],
+            style: [styles.scrollContainer, { backgroundColor: profilePageBg }, darkMode && styles.darkScrollContainer, { zIndex: 1 }],
           })}
         >
           {routeProfileUID && !isCurrentUserProfile && isAdminViewer && profileVisibilityBlocked ? (
@@ -2446,6 +2470,8 @@ const ProfileScreen = ({ route, navigation }) => {
             onEditProfile={isCurrentUserProfile ? () => openEditProfile() : undefined}
             onEditSection={isCurrentUserProfile ? openEditProfile : undefined}
             stats={overviewStats}
+            onLinksPress={isGuestViewer ? undefined : () => navigation.navigate("Connect")}
+            onEventsPress={isGuestViewer ? undefined : () => navigation.navigate("Events")}
             offerTitles={overviewOfferItems}
             needTitles={overviewNeedItems}
             onOfferItemPress={openOverviewOffering}
@@ -2455,6 +2481,8 @@ const ProfileScreen = ({ route, navigation }) => {
             onViewResume={openOverviewResume}
             websiteUrl={user.linkedin || ""}
             showOnline={isCurrentUserProfile}
+            softSurfaceColor={profileSoftSurface}
+            softLineColor={profileLineColor}
           />
           <ResumeQuickLook url={resumeQuickLookUrl} file={overviewResume} onClose={() => setResumeQuickLookUrl(null)} darkMode={darkMode} />
 
@@ -2562,31 +2590,34 @@ const ProfileScreen = ({ route, navigation }) => {
           {/* Only show Expertise section if there are public expertise entries, or if viewing own profile */}
           {/*{(isCurrentUserProfile || (user.expertise && user.expertise.filter((exp) => exp.isPublic).length > 0)) && ( */}
           {profileTab === "capabilities" && user.expertiseIsPublic && (
-            <View style={styles.fieldContainer}>
-              <ProfileCollapsibleHeader
-                title='OFFERING'
-                expanded={showOffering}
-                onToggle={() => setShowOffering(!showOffering)}
-                onAdd={isCurrentUserProfile ? () => openEditProfile("capabilities") : undefined}
-                rightExtra={
-                  <TouchableOpacity
-                    style={styles.offeringCartButton}
-                    onPress={openOfferingCart}
-                    accessibilityRole='button'
-                    accessibilityLabel='Go to checkout'
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    <Ionicons name='cart-outline' size={20} color='#000' style={{ transform: [{ scaleX: -1 }] }} />
-                    {offeringCartCount > 0 ? (
-                      <View style={styles.offeringCartBadge}>
-                        <Text style={styles.offeringCartBadgeText}>{offeringCartCount}</Text>
-                      </View>
-                    ) : null}
-                  </TouchableOpacity>
-                }
-              />
-              {showOffering &&
-                (user.expertise && user.expertise.filter((exp) => isProfileOfferingVisible(exp, isCurrentUserProfile)).length > 0 ? (
+            <ExperienceOverviewCard
+              title='Offering'
+              icon='briefcase'
+              iconColor={SL.green}
+              iconBg={SL.greenSoft}
+              expanded={showOffering}
+              onToggle={() => setShowOffering(!showOffering)}
+              onAdd={isCurrentUserProfile ? () => openEditProfile("capabilities") : undefined}
+              addLabel='Edit Offering'
+              darkMode={darkMode}
+              headerRight={
+                <TouchableOpacity
+                  style={styles.offeringCartButton}
+                  onPress={openOfferingCart}
+                  accessibilityRole='button'
+                  accessibilityLabel='Go to checkout'
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Ionicons name='cart-outline' size={20} color={darkMode ? "#e8e8e8" : SL.textPrimary} style={{ transform: [{ scaleX: -1 }] }} />
+                  {offeringCartCount > 0 ? (
+                    <View style={styles.offeringCartBadge}>
+                      <Text style={styles.offeringCartBadgeText}>{offeringCartCount}</Text>
+                    </View>
+                  ) : null}
+                </TouchableOpacity>
+              }
+            >
+              {user.expertise && user.expertise.filter((exp) => isProfileOfferingVisible(exp, isCurrentUserProfile)).length > 0 ? (
                   user.expertise
                     .filter((exp) => isProfileOfferingVisible(exp, isCurrentUserProfile))
                     .sort((a, b) => {
@@ -2611,6 +2642,23 @@ const ProfileScreen = ({ route, navigation }) => {
                           profileState: { profile_uid: profileUID, returnTo, searchState },
                         });
                       };
+                      const findSeekersBtn =
+                        isCurrentUserProfile && !offeringModeratedBlocked ? (
+                          <TouchableOpacity
+                            style={[styles.profileMatchButton, styles.profileMatchButtonAboveBounty, darkMode && styles.darkProfileMatchButton]}
+                            activeOpacity={0.75}
+                            onPress={() =>
+                              setFindSeekersOffering({
+                                title: sanitizeText(exp.name) || sanitizeText(exp.profile_expertise_title) || "",
+                              })
+                            }
+                            accessibilityRole='button'
+                            accessibilityLabel='Find people seeking this offering'
+                          >
+                            <Ionicons name='people-outline' size={14} color={darkMode ? "#e8d4ff" : "#5B2C8A"} style={{ marginRight: 5 }} />
+                            <Text style={[styles.profileMatchButtonText, darkMode && styles.darkProfileMatchButtonText]}>Find seekers</Text>
+                          </TouchableOpacity>
+                        ) : null;
                       const offeringBody = (
                         <>
                           {isCurrentUserProfile && offeringModeratedBlocked ? <OfferingModerationBanner item={exp} darkMode={darkMode} /> : null}
@@ -2663,26 +2711,17 @@ const ProfileScreen = ({ route, navigation }) => {
                               ) : null}
                             </View>
                           </View>
-                          <OfferingCardDetails offering={exp} darkMode={darkMode} metaTextStyle={[styles.inputText, styles.seekingMetaText, darkMode && styles.darkSeekingMetaText]} showSkedul />
+                          <OfferingCardDetails
+                            offering={exp}
+                            darkMode={darkMode}
+                            metaTextStyle={[styles.inputText, styles.seekingMetaText, darkMode && styles.darkSeekingMetaText]}
+                            showSkedul
+                            aboveBounty={findSeekersBtn}
+                            softSurfaceColor={profileSoftSurface}
+                            softLineColor={profileLineColor}
+                          />
                         </>
                       );
-                      const findSeekersBtn =
-                        isCurrentUserProfile && !offeringModeratedBlocked ? (
-                          <TouchableOpacity
-                            style={[styles.profileMatchButton, darkMode && styles.darkProfileMatchButton]}
-                            activeOpacity={0.75}
-                            onPress={() =>
-                              setFindSeekersOffering({
-                                title: sanitizeText(exp.name) || sanitizeText(exp.profile_expertise_title) || "",
-                              })
-                            }
-                            accessibilityRole='button'
-                            accessibilityLabel='Find people seeking this offering'
-                          >
-                            <Ionicons name='people-outline' size={14} color={darkMode ? "#e8d4ff" : "#5B2C8A"} style={{ marginRight: 5 }} />
-                            <Text style={[styles.profileMatchButtonText, darkMode && styles.darkProfileMatchButtonText]}>Find seekers</Text>
-                          </TouchableOpacity>
-                        ) : null;
                       const messageAboutOfferingBtn =
                         routeProfileUID && !isCurrentUserProfile && !offeringModeratedBlocked ? (
                           <View style={styles.offeringActionRow}>
@@ -2746,10 +2785,10 @@ const ProfileScreen = ({ route, navigation }) => {
                           </View>
                         ) : null;
                       const cardShellStyle = [
-                        styles.sectionItemContainer,
-                        darkMode && styles.darkSectionItemContainer,
+                        index > 0 && styles.expOverviewItemDivider,
+                        index > 0 && darkMode && styles.expOverviewItemDividerDark,
                         offeringTakenDown && (darkMode ? styles.darkTakenDownOfferingCard : styles.takenDownOfferingCard),
-                        index > 0 && { marginTop: 4 },
+                        offeringTakenDown && styles.expOverviewFlaggedItem,
                       ];
                       const assignOfferingCardRef = (node) => {
                         if (offeringUid) offeringCardRefs.current[offeringUid] = node;
@@ -2783,30 +2822,40 @@ const ProfileScreen = ({ route, navigation }) => {
                       return (
                         <View key={offeringUid || index} ref={assignOfferingCardRef} collapsable={false} style={cardShellStyle}>
                           {offeringBody}
-                          {findSeekersBtn}
                           {messageAboutOfferingBtn}
                         </View>
                       );
                     })
                 ) : (
-                  <Text style={[styles.inputText, darkMode && styles.darkInputText, styles.emptySectionPlaceholder, { fontStyle: "italic", color: "#666" }]}>No expertise added yet</Text>
-                ))}
-            </View>
+                  <ProfileSectionEmpty darkMode={darkMode}>{isCurrentUserProfile ? "Add offerings in Edit Profile." : "Nothing listed."}</ProfileSectionEmpty>
+                )}
+            </ExperienceOverviewCard>
           )}
 
           {/* Needs tab — gift registry (above seeking) */}
           {profileTab === "needs" && user.giftRegistryIsPublic && (
-            <View style={styles.fieldContainer}>
-              <ProfileCollapsibleHeader
-                title='GIFT REGISTRY'
-                expanded={showGiftRegistry}
-                onToggle={() => setShowGiftRegistry(!showGiftRegistry)}
-                onAdd={isCurrentUserProfile ? () => openEditProfile("giftRegistry") : undefined}
-              />
-              {showGiftRegistry &&
-                (user.giftRegistry && user.giftRegistry.filter((entry) => entry.isPublic).length > 0 ? (
-                  <View style={[styles.giftTable, darkMode && styles.darkGiftTable]}>
-                    <View style={[styles.giftTableRow, styles.giftTableHeaderRow, darkMode && styles.darkGiftTableHeaderRow]}>
+            <ExperienceOverviewCard
+              title='Gift Registry'
+              icon='gift'
+              iconColor={SL.pink}
+              iconBg='#FCE4EC'
+              expanded={showGiftRegistry}
+              onToggle={() => setShowGiftRegistry(!showGiftRegistry)}
+              onAdd={isCurrentUserProfile ? () => openEditProfile("giftRegistry") : undefined}
+              addLabel='Edit Gift Registry'
+              darkMode={darkMode}
+            >
+              {user.giftRegistry && user.giftRegistry.filter((entry) => entry.isPublic).length > 0 ? (
+                  <View style={[styles.giftTable, darkMode && styles.darkGiftTable, profileLineColor ? { borderColor: profileLineColor } : null]}>
+                    <View
+                      style={[
+                        styles.giftTableRow,
+                        styles.giftTableHeaderRow,
+                        darkMode && styles.darkGiftTableHeaderRow,
+                        profileSoftSurface ? { backgroundColor: profileSoftSurface } : null,
+                        profileLineColor ? { borderBottomColor: profileLineColor } : null,
+                      ]}
+                    >
                       <Text style={[styles.giftTableHeaderCell, styles.giftColTitle, darkMode && styles.darkGiftTableHeaderCell]}>Title</Text>
                       <Text style={[styles.giftTableHeaderCell, styles.giftColCost, darkMode && styles.darkGiftTableHeaderCell]}>Cost</Text>
                       <Text style={[styles.giftTableHeaderCell, styles.giftColQty, darkMode && styles.darkGiftTableHeaderCell]}>Qty</Text>
@@ -2830,7 +2879,13 @@ const ProfileScreen = ({ route, navigation }) => {
                         return (
                           <View
                             key={entry.profile_gift_uid || index}
-                            style={[styles.giftTableRow, index % 2 === 1 && styles.giftTableRowAlt, darkMode && index % 2 === 1 && styles.darkGiftTableRowAlt]}
+                            style={[
+                              styles.giftTableRow,
+                              index % 2 === 1 && styles.giftTableRowAlt,
+                              darkMode && index % 2 === 1 && styles.darkGiftTableRowAlt,
+                              profileSoftSurface && index % 2 === 1 ? { backgroundColor: profileSoftSurface } : null,
+                              profileLineColor ? { borderBottomColor: profileLineColor } : null,
+                            ]}
                           >
                             <Text style={[styles.giftTableCell, styles.giftColTitle, darkMode && styles.darkGiftTableCell]} numberOfLines={1} ellipsizeMode='tail'>
                               {entry.name || "—"}
@@ -2862,24 +2917,27 @@ const ProfileScreen = ({ route, navigation }) => {
                       })}
                   </View>
                 ) : (
-                  <Text style={[styles.inputText, darkMode && styles.darkInputText, styles.emptySectionPlaceholder, { fontStyle: "italic", color: "#666" }]}>No gift registry items added yet</Text>
-                ))}
-            </View>
+                  <ProfileSectionEmpty darkMode={darkMode}>{isCurrentUserProfile ? "Add gifts in Edit Profile." : "No gifts yet."}</ProfileSectionEmpty>
+                )}
+            </ExperienceOverviewCard>
           )}
 
           {/* Needs tab — seeking */}
           {/* Only show Seeking section if there are public wishes, or if viewing own profile */}
           {/*{(isCurrentUserProfile || (user.wishes && user.wishes.filter((wish) => wish.isPublic).length > 0)) && ( */}
           {profileTab === "needs" && user.wishesIsPublic && (
-            <View style={styles.fieldContainer}>
-              <ProfileCollapsibleHeader
-                title='SEEKING'
-                expanded={showSeeking}
-                onToggle={() => setShowSeeking(!showSeeking)}
-                onAdd={isCurrentUserProfile ? () => openEditProfile("seeking") : undefined}
-              />
-              {showSeeking &&
-                (user.wishes &&
+            <ExperienceOverviewCard
+              title='Seeking'
+              icon='locate'
+              iconColor={SL.orange}
+              iconBg={SL.orangeSoft}
+              expanded={showSeeking}
+              onToggle={() => setShowSeeking(!showSeeking)}
+              onAdd={isCurrentUserProfile ? () => openEditProfile("seeking") : undefined}
+              addLabel='Edit Seeking'
+              darkMode={darkMode}
+            >
+              {user.wishes &&
                 user.wishes.filter((wish) => {
                   if (getSeekingModeratedState(wish) === MODERATED_ACKNOWLEDGED) return false;
                   if (isWishEnded(wish)) return false;
@@ -2897,11 +2955,29 @@ const ProfileScreen = ({ route, navigation }) => {
                       const seekingModeratedBlocked = isSeekingModeratedBlocked(wish);
                       const seekingTakenDown = getSeekingModeratedState(wish) === MODERATED_TAKEN_DOWN;
                       const shellStyle = [
-                        styles.sectionItemContainer,
-                        darkMode && styles.darkSectionItemContainer,
+                        index > 0 && styles.expOverviewItemDivider,
+                        index > 0 && darkMode && styles.expOverviewItemDividerDark,
                         seekingTakenDown && (darkMode ? styles.darkTakenDownOfferingCard : styles.takenDownOfferingCard),
-                        index > 0 && { marginTop: 4 },
+                        seekingTakenDown && styles.expOverviewFlaggedItem,
                       ];
+
+                      const findOfferersBtn =
+                        isCurrentUserProfile && !seekingModeratedBlocked ? (
+                          <TouchableOpacity
+                            style={[styles.profileMatchButton, styles.profileMatchButtonAboveBounty, darkMode && styles.darkProfileMatchButton]}
+                            activeOpacity={0.75}
+                            onPress={() =>
+                              setFindOfferersSeeking({
+                                title: sanitizeText(wish.helpNeeds) || sanitizeText(wish.profile_wish_title) || "",
+                              })
+                            }
+                            accessibilityRole='button'
+                            accessibilityLabel='Find people offering what you are seeking'
+                          >
+                            <Ionicons name='storefront-outline' size={14} color={darkMode ? "#e8d4ff" : "#5B2C8A"} style={{ marginRight: 5 }} />
+                            <Text style={[styles.profileMatchButtonText, darkMode && styles.darkProfileMatchButtonText]}>Find offerers</Text>
+                          </TouchableOpacity>
+                        ) : null;
 
                       const wishCardContent = (
                         <>
@@ -2964,27 +3040,16 @@ const ProfileScreen = ({ route, navigation }) => {
                               {wish.details ? <Text style={[styles.inputText, darkMode && styles.darkInputText, { marginLeft: 0, color: "#666" }]}>{wish.details}</Text> : null}
                             </View>
                           </View>
-                          <SeekingCardDetails seeking={wish} darkMode={darkMode} metaTextStyle={[styles.inputText, styles.seekingMetaText, darkMode && styles.darkSeekingMetaText]} />
+                          <SeekingCardDetails
+                            seeking={wish}
+                            darkMode={darkMode}
+                            metaTextStyle={[styles.inputText, styles.seekingMetaText, darkMode && styles.darkSeekingMetaText]}
+                            aboveBounty={findOfferersBtn}
+                            softSurfaceColor={profileSoftSurface}
+                            softLineColor={profileLineColor}
+                          />
                         </>
                       );
-
-                      const findOfferersBtn =
-                        isCurrentUserProfile && !seekingModeratedBlocked ? (
-                          <TouchableOpacity
-                            style={[styles.profileMatchButton, darkMode && styles.darkProfileMatchButton]}
-                            activeOpacity={0.75}
-                            onPress={() =>
-                              setFindOfferersSeeking({
-                                title: sanitizeText(wish.helpNeeds) || sanitizeText(wish.profile_wish_title) || "",
-                              })
-                            }
-                            accessibilityRole='button'
-                            accessibilityLabel='Find people offering what you are seeking'
-                          >
-                            <Ionicons name='storefront-outline' size={14} color={darkMode ? "#e8d4ff" : "#5B2C8A"} style={{ marginRight: 5 }} />
-                            <Text style={[styles.profileMatchButtonText, darkMode && styles.darkProfileMatchButtonText]}>Find offerers</Text>
-                          </TouchableOpacity>
-                        ) : null;
 
                       const openWishDetail = () => {
                         const wishData = {
@@ -3113,137 +3178,151 @@ const ProfileScreen = ({ route, navigation }) => {
                       return (
                         <View key={wishKey} style={shellStyle}>
                           {wishCardContent}
-                          {findOfferersBtn}
                         </View>
                       );
                     })
                 ) : (
-                  <Text style={[styles.inputText, darkMode && styles.darkInputText, styles.emptySectionPlaceholder, { fontStyle: "italic", color: "#666" }]}>No seeking added yet</Text>
-                ))}
-            </View>
+                  <ProfileSectionEmpty darkMode={darkMode}>{isCurrentUserProfile ? "Add needs in Edit Profile." : "Nothing listed."}</ProfileSectionEmpty>
+                )}
+            </ExperienceOverviewCard>
           )}
 
-          {/* Social Media Links — platform icon + title (URL only if no title) */}
+          {/* Social Media — Overview card; links stay tappable */}
           {profileTab === "experience" &&
             user.socialLinksIsPublic &&
             (() => {
               const socialItems = normalizeSocialLinks(user);
               if (socialItems.length === 0 && !isCurrentUserProfile) return null;
               return (
-                <View style={styles.fieldContainer}>
-                  <ProfileCollapsibleHeader
-                    title='SOCIAL MEDIA'
-                    expanded={showSocial}
-                    onToggle={() => setShowSocial(!showSocial)}
-                    onAdd={isCurrentUserProfile ? () => openEditProfile("social") : undefined}
-                  />
-                  {showSocial &&
-                    (socialItems.length > 0 ? (
-                      socialItems.map(({ platform, title, icon, url }) => {
+                <ExperienceOverviewCard
+                  title='Social Media'
+                  icon='share-social'
+                  iconColor={SL.blue}
+                  iconBg={SL.blueSoft}
+                  expanded={showSocial}
+                  onToggle={() => setShowSocial(!showSocial)}
+                  onAdd={isCurrentUserProfile ? () => openEditProfile("social") : undefined}
+                  addLabel='Edit Social Media'
+                  darkMode={darkMode}
+                >
+                  {socialItems.length > 0 ? (
+                    <View style={styles.expOverviewStack}>
+                      {socialItems.map(({ platform, title, icon, url }) => {
                         const displayText = String(title || "").trim() || formatSocialUrlLabel(url);
                         return (
                           <TouchableOpacity
                             key={`${platform}-${title}-${url}`}
                             onPress={() => Linking.openURL(url)}
-                            style={[styles.sectionItemContainer, darkMode && styles.darkSectionItemContainer]}
+                            style={styles.expOverviewSocialRow}
                             activeOpacity={0.7}
+                            accessibilityRole='link'
+                            accessibilityLabel={displayText}
                           >
-                            <View style={{ flexDirection: "row", alignItems: "center" }}>
-                              <Ionicons name={icon} size={22} color={SL.blue} style={{ marginRight: 12 }} />
-                              <Text style={[styles.inputText, darkMode && styles.darkInputText, { fontWeight: "600", flex: 1 }]} numberOfLines={2}>
-                                {displayText}
-                              </Text>
-                              <Ionicons name='open-outline' size={16} color={darkMode ? "#aaa" : "#999"} />
-                            </View>
+                            <Ionicons name={icon} size={18} color={SL.blue} />
+                            <Text style={[styles.expOverviewSocialTitle, darkMode && styles.expOverviewTitleDark]} numberOfLines={2}>
+                              {displayText}
+                            </Text>
+                            <Ionicons name='open-outline' size={14} color={darkMode ? "#aaaaaa" : SL.textMuted} />
                           </TouchableOpacity>
                         );
-                      })
-                    ) : (
-                      <Text style={[styles.inputText, darkMode && styles.darkInputText, styles.emptySectionPlaceholder, { fontStyle: "italic", color: "#666" }]}>
-                        No social links added yet
-                      </Text>
-                    ))}
-                </View>
+                      })}
+                    </View>
+                  ) : (
+                    <Text style={[styles.expOverviewEmpty, darkMode && styles.expOverviewEmptyDark]}>
+                      {isCurrentUserProfile ? "Add social links in Edit Profile." : "No social links yet."}
+                    </Text>
+                  )}
+                </ExperienceOverviewCard>
               );
             })()}
 
-          {/* Only show Experience section if there are public experiences, or if viewing own profile */}
-          {/*{(isCurrentUserProfile || (user.experience && user.experience.filter((exp) => exp.isPublic).length > 0)) && ( */}
+          {/* Experience — Overview card, with job photos */}
           {profileTab === "experience" && user.experienceIsPublic && (
-            <View style={styles.fieldContainer}>
-              <ProfileCollapsibleHeader
-                title='EXPERIENCE'
-                expanded={showExperience}
-                onToggle={() => setShowExperience(!showExperience)}
-                onAdd={isCurrentUserProfile ? () => openEditProfile("experience") : undefined}
-              />
-              {showExperience &&
-                (user.experience && user.experience.filter((exp) => exp.isPublic).length > 0 ? (
-                  user.experience
-                    .filter((exp) => exp.isPublic)
-                    .map((exp, index) => {
-                      const expImageUri = resolveProfileItemImageUri(exp.profile_experience_image, profileUID);
-                      return (
-                        <View key={index} style={[styles.sectionItemContainer, darkMode && styles.darkSectionItemContainer]}>
-                          <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10, marginBottom: 8 }}>
-                            <ProfileSectionItemImage section='experience' imageUri={expImageUri} imageIsPublic={exp.profile_experience_image_is_public} size={56} darkMode={darkMode} />
-                            <View style={{ flex: 1, minWidth: 0 }}>
-                              {exp.title ? <Text style={[styles.inputText, darkMode && styles.darkInputText, { fontWeight: "bold" }]}>{exp.title}</Text> : null}
-                              {exp.company ? <Text style={[styles.inputText, darkMode && styles.darkInputText, { fontWeight: "bold" }]}>{exp.company}</Text> : null}
-                            </View>
+            <ExperienceOverviewCard
+              title='Experience'
+              icon='briefcase'
+              iconColor={SL.green}
+              iconBg={SL.greenSoft}
+              expanded={showExperience}
+              onToggle={() => setShowExperience(!showExperience)}
+              onAdd={isCurrentUserProfile ? () => openEditProfile("experience") : undefined}
+              addLabel='Edit Experience'
+              darkMode={darkMode}
+            >
+              {user.experience && user.experience.filter((exp) => exp.isPublic).length > 0 ? (
+                user.experience
+                  .filter((exp) => exp.isPublic)
+                  .map((exp, index) => {
+                    const expImageUri = resolveProfileItemImageUri(exp.profile_experience_image, profileUID);
+                    return (
+                      <View key={index} style={index > 0 ? [styles.expOverviewItemDivider, darkMode && styles.expOverviewItemDividerDark] : null}>
+                        <View style={styles.expOverviewItemHead}>
+                          <ProfileSectionItemImage section='experience' imageUri={expImageUri} imageIsPublic={exp.profile_experience_image_is_public} size={56} darkMode={darkMode} />
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            {exp.title ? <Text style={[styles.expOverviewStrong, darkMode && styles.expOverviewStrongDark]}>{exp.title}</Text> : null}
+                            {exp.company ? <Text style={[styles.expOverviewStrong, darkMode && styles.expOverviewStrongDark]}>{exp.company}</Text> : null}
                           </View>
-                          {exp.description ? <Text style={[styles.inputText, darkMode && styles.darkInputText]}>{exp.description}</Text> : null}
-                          {exp.startDate || exp.endDate ? (
-                            <Text style={[styles.inputText, darkMode && styles.darkInputText, { color: "#666" }]}>
-                              {(exp.startDate || "") + (exp.startDate && exp.endDate ? " - " : "") + (exp.endDate || "")}
-                            </Text>
-                          ) : null}
                         </View>
-                      );
-                    })
-                ) : (
-                  <Text style={[styles.inputText, darkMode && styles.darkInputText, styles.emptySectionPlaceholder, { fontStyle: "italic", color: "#666" }]}>No experience added yet</Text>
-                ))}
-            </View>
+                        {exp.description ? (
+                          <Text style={[styles.expOverviewBodyText, darkMode && styles.expOverviewBodyTextDark, { marginTop: 8 }]}>{exp.description}</Text>
+                        ) : null}
+                        {exp.startDate || exp.endDate ? (
+                          <Text style={[styles.expOverviewMeta, darkMode && styles.expOverviewMetaDark, { marginTop: 4 }]}>
+                            {(exp.startDate || "") + (exp.startDate && exp.endDate ? " - " : "") + (exp.endDate || "")}
+                          </Text>
+                        ) : null}
+                      </View>
+                    );
+                  })
+              ) : (
+                <Text style={[styles.expOverviewEmpty, darkMode && styles.expOverviewEmptyDark]}>
+                  {isCurrentUserProfile ? "Add experience in Edit Profile." : "No experience yet."}
+                </Text>
+              )}
+            </ExperienceOverviewCard>
           )}
 
-          {/* Only show Education section if there are public education entries, or if viewing own profile */}
-          {/*{(isCurrentUserProfile || (user.education && user.education.filter((edu) => edu.isPublic).length > 0)) && ( */}
+          {/* Education — Overview card, with school photos */}
           {profileTab === "experience" && user.educationIsPublic && (
-            <View style={styles.fieldContainer}>
-              <ProfileCollapsibleHeader
-                title='EDUCATION'
-                expanded={showEducation}
-                onToggle={() => setShowEducation(!showEducation)}
-                onAdd={isCurrentUserProfile ? () => openEditProfile("education") : undefined}
-              />
-              {showEducation &&
-                (user.education && user.education.filter((edu) => edu.isPublic).length > 0 ? (
-                  user.education
-                    .filter((edu) => edu.isPublic)
-                    .map((edu, index) => {
-                      const eduImageUri = resolveProfileItemImageUri(edu.profile_education_image, profileUID);
-                      return (
-                        <View key={index} style={[styles.sectionItemContainer, darkMode && styles.darkSectionItemContainer]}>
-                          <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10, marginBottom: 8 }}>
-                            <ProfileSectionItemImage section='education' imageUri={eduImageUri} imageIsPublic={edu.profile_education_image_is_public} size={56} darkMode={darkMode} />
-                            <View style={{ flex: 1, minWidth: 0 }}>
-                              {edu.degree ? <Text style={[styles.inputText, darkMode && styles.darkInputText, { fontWeight: "bold" }]}>{edu.degree}</Text> : null}
-                              {edu.school ? <Text style={[styles.inputText, darkMode && styles.darkInputText, { fontWeight: "bold" }]}>{edu.school}</Text> : null}
-                            </View>
+            <ExperienceOverviewCard
+              title='Education'
+              icon='school'
+              iconColor={SL.orange}
+              iconBg={SL.orangeSoft}
+              expanded={showEducation}
+              onToggle={() => setShowEducation(!showEducation)}
+              onAdd={isCurrentUserProfile ? () => openEditProfile("education") : undefined}
+              addLabel='Edit Education'
+              darkMode={darkMode}
+            >
+              {user.education && user.education.filter((edu) => edu.isPublic).length > 0 ? (
+                user.education
+                  .filter((edu) => edu.isPublic)
+                  .map((edu, index) => {
+                    const eduImageUri = resolveProfileItemImageUri(edu.profile_education_image, profileUID);
+                    return (
+                      <View key={index} style={index > 0 ? [styles.expOverviewItemDivider, darkMode && styles.expOverviewItemDividerDark] : null}>
+                        <View style={styles.expOverviewItemHead}>
+                          <ProfileSectionItemImage section='education' imageUri={eduImageUri} imageIsPublic={edu.profile_education_image_is_public} size={56} darkMode={darkMode} />
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            {edu.degree ? <Text style={[styles.expOverviewStrong, darkMode && styles.expOverviewStrongDark]}>{edu.degree}</Text> : null}
+                            {edu.school ? <Text style={[styles.expOverviewStrong, darkMode && styles.expOverviewStrongDark]}>{edu.school}</Text> : null}
                           </View>
-                          {edu.startDate || edu.endDate ? (
-                            <Text style={[styles.inputText, darkMode && styles.darkInputText, { color: "#666" }]}>
-                              {(edu.startDate || "") + (edu.startDate && edu.endDate ? "  to  " : "") + (edu.endDate || "")}
-                            </Text>
-                          ) : null}
                         </View>
-                      );
-                    })
-                ) : (
-                  <Text style={[styles.inputText, darkMode && styles.darkInputText, styles.emptySectionPlaceholder, { fontStyle: "italic", color: "#666" }]}>No education added yet</Text>
-                ))}
-            </View>
+                        {edu.startDate || edu.endDate ? (
+                          <Text style={[styles.expOverviewMeta, darkMode && styles.expOverviewMetaDark, { marginTop: 8 }]}>
+                            {(edu.startDate || "") + (edu.startDate && edu.endDate ? "  to  " : "") + (edu.endDate || "")}
+                          </Text>
+                        ) : null}
+                      </View>
+                    );
+                  })
+              ) : (
+                <Text style={[styles.expOverviewEmpty, darkMode && styles.expOverviewEmptyDark]}>
+                  {isCurrentUserProfile ? "Add education in Edit Profile." : "No education yet."}
+                </Text>
+              )}
+            </ExperienceOverviewCard>
           )}
 
           {/* Events tab — current hosted/registered + past sections */}
@@ -3251,8 +3330,8 @@ const ProfileScreen = ({ route, navigation }) => {
             <ActivityIndicator color={EVENT_ACCENT} style={{ marginVertical: 16 }} />
           ) : null}
           {profileTab === "events" && profileEventsError ? (
-            <View style={[styles.fieldContainer, { paddingVertical: 12, gap: 8 }]}>
-              <Text style={[styles.inputText, darkMode && styles.darkInputText, { color: "#666" }]}>{profileEventsError}</Text>
+            <View style={[styles.expOverviewCard, darkMode && styles.expOverviewCardDark, { gap: 8 }]}>
+              <Text style={[styles.expOverviewBodyText, darkMode && styles.expOverviewBodyTextDark]}>{profileEventsError}</Text>
               <TouchableOpacity onPress={() => loadProfileEvents()} activeOpacity={0.7}>
                 <Text style={{ color: EVENT_ACCENT, fontWeight: "600" }}>Try again</Text>
               </TouchableOpacity>
@@ -3272,11 +3351,11 @@ const ProfileScreen = ({ route, navigation }) => {
                     <TouchableOpacity
                       key={event.event_uid || `${keyPrefix}-${index}`}
                       style={[
-                        styles.sectionItemContainer,
-                        darkMode && styles.darkSectionItemContainer,
+                        index > 0 && styles.expOverviewItemDivider,
+                        index > 0 && darkMode && styles.expOverviewItemDividerDark,
                         isPast && styles.pastEventCard,
                         isPast && darkMode && styles.darkPastEventCard,
-                        index > 0 && { marginTop: 4 },
+                        isPast && styles.expOverviewFlaggedItem,
                       ]}
                       activeOpacity={0.7}
                       onPress={() => navigation.navigate("EventDetail", { event_uid: event.event_uid, event })}
@@ -3332,11 +3411,11 @@ const ProfileScreen = ({ route, navigation }) => {
                     <TouchableOpacity
                       key={event.event_uid || `${keyPrefix}-${index}`}
                       style={[
-                        styles.sectionItemContainer,
-                        darkMode && styles.darkSectionItemContainer,
+                        index > 0 && styles.expOverviewItemDivider,
+                        index > 0 && darkMode && styles.expOverviewItemDividerDark,
                         isPast && styles.pastEventCard,
                         isPast && darkMode && styles.darkPastEventCard,
-                        index > 0 && { marginTop: 4 },
+                        isPast && styles.expOverviewFlaggedItem,
                       ]}
                       activeOpacity={0.7}
                       onPress={() => navigation.navigate("EventDetail", { event_uid: event.event_uid, event })}
@@ -3381,70 +3460,72 @@ const ProfileScreen = ({ route, navigation }) => {
                   );
                 };
 
-                const emptyText = (msg) => (
-                  <Text style={[styles.inputText, darkMode && styles.darkInputText, styles.emptySectionPlaceholder, { fontStyle: "italic", color: "#666" }]}>{msg}</Text>
-                );
+                const emptyText = (msg) => <ProfileSectionEmpty darkMode={darkMode}>{msg}</ProfileSectionEmpty>;
 
                 return (
                   <>
-                    <View style={styles.fieldContainer}>
-                      <ProfileCollapsibleHeader
-                        title={isCurrentUserProfile ? "MY EVENTS" : "HOSTING"}
-                        expanded={showEventsCreated}
-                        onToggle={() => setShowEventsCreated(!showEventsCreated)}
-                        onAdd={isCurrentUserProfile ? () => openEditProfile("events") : undefined}
-                      />
-                      {showEventsCreated
-                        ? hosted.current.length > 0
-                          ? hosted.current.map((event, index) => renderHostedCard(event, index, "created"))
-                          : emptyText("No upcoming hosted events")
-                        : null}
-                    </View>
+                    <ExperienceOverviewCard
+                      title={isCurrentUserProfile ? "My Events" : "Hosting"}
+                      icon='calendar'
+                      iconColor='#C2185B'
+                      iconBg='#FCE4EC'
+                      expanded={showEventsCreated}
+                      onToggle={() => setShowEventsCreated(!showEventsCreated)}
+                      onAdd={isCurrentUserProfile ? () => openEditProfile("events") : undefined}
+                      addLabel='Edit Events'
+                      darkMode={darkMode}
+                    >
+                      {hosted.current.length > 0 ? hosted.current.map((event, index) => renderHostedCard(event, index, "created")) : emptyText("No upcoming hosted events")}
+                    </ExperienceOverviewCard>
 
                     {isCurrentUserProfile ? (
-                      <View style={styles.fieldContainer}>
-                        <ProfileCollapsibleHeader
-                          title='REGISTERED'
-                          expanded={showEventsRegistered}
-                          onToggle={() => setShowEventsRegistered(!showEventsRegistered)}
-                          onAdd={() => openEditProfile("events")}
-                        />
-                        {showEventsRegistered
-                          ? registered.current.length > 0
-                            ? registered.current.map((event, index) => renderRegisteredCard(event, index, "registered"))
-                            : emptyText("No upcoming registered events")
-                          : null}
-                      </View>
+                      <ExperienceOverviewCard
+                        title='Registered'
+                        icon='ticket'
+                        iconColor='#C2185B'
+                        iconBg='#FCE4EC'
+                        expanded={showEventsRegistered}
+                        onToggle={() => setShowEventsRegistered(!showEventsRegistered)}
+                        onAdd={() => openEditProfile("events")}
+                        addLabel='Edit Events'
+                        darkMode={darkMode}
+                      >
+                        {registered.current.length > 0
+                          ? registered.current.map((event, index) => renderRegisteredCard(event, index, "registered"))
+                          : emptyText("No upcoming registered events")}
+                      </ExperienceOverviewCard>
                     ) : null}
 
-                    <View style={styles.fieldContainer}>
-                      <ProfileCollapsibleHeader
-                        title={isCurrentUserProfile ? "MY PAST EVENTS" : "PAST EVENTS"}
-                        expanded={showEventsCreatedPast}
-                        onToggle={() => setShowEventsCreatedPast(!showEventsCreatedPast)}
-                        onAdd={isCurrentUserProfile ? () => openEditProfile("events") : undefined}
-                      />
-                      {showEventsCreatedPast
-                        ? hosted.past.length > 0
-                          ? hosted.past.map((event, index) => renderHostedCard(event, index, "created-past", true))
-                          : emptyText("No past hosted events")
-                        : null}
-                    </View>
+                    <ExperienceOverviewCard
+                      title={isCurrentUserProfile ? "My Past Events" : "Past Events"}
+                      icon='time'
+                      iconColor='#C2185B'
+                      iconBg='#FCE4EC'
+                      expanded={showEventsCreatedPast}
+                      onToggle={() => setShowEventsCreatedPast(!showEventsCreatedPast)}
+                      onAdd={isCurrentUserProfile ? () => openEditProfile("events") : undefined}
+                      addLabel='Edit Events'
+                      darkMode={darkMode}
+                    >
+                      {hosted.past.length > 0 ? hosted.past.map((event, index) => renderHostedCard(event, index, "created-past", true)) : emptyText("No past hosted events")}
+                    </ExperienceOverviewCard>
 
                     {isCurrentUserProfile ? (
-                      <View style={styles.fieldContainer}>
-                        <ProfileCollapsibleHeader
-                          title='PAST EVENT REGISTRATIONS'
-                          expanded={showEventsRegisteredPast}
-                          onToggle={() => setShowEventsRegisteredPast(!showEventsRegisteredPast)}
-                          onAdd={() => openEditProfile("events")}
-                        />
-                        {showEventsRegisteredPast
-                          ? registered.past.length > 0
-                            ? registered.past.map((event, index) => renderRegisteredCard(event, index, "registered-past", true))
-                            : emptyText("No past registrations")
-                          : null}
-                      </View>
+                      <ExperienceOverviewCard
+                        title='Past Event Registrations'
+                        icon='ticket'
+                        iconColor='#C2185B'
+                        iconBg='#FCE4EC'
+                        expanded={showEventsRegisteredPast}
+                        onToggle={() => setShowEventsRegisteredPast(!showEventsRegisteredPast)}
+                        onAdd={() => openEditProfile("events")}
+                        addLabel='Edit Events'
+                        darkMode={darkMode}
+                      >
+                        {registered.past.length > 0
+                          ? registered.past.map((event, index) => renderRegisteredCard(event, index, "registered-past", true))
+                          : emptyText("No past registrations")}
+                      </ExperienceOverviewCard>
                     ) : null}
                   </>
                 );
@@ -3455,16 +3536,18 @@ const ProfileScreen = ({ route, navigation }) => {
           {/*{(isCurrentUserProfile || (businessesData && businessesData.length > 0)) && ( */}
 
           {profileTab === "businesses" && user.businessIsPublic && (
-            <View style={styles.fieldContainer}>
-              <ProfileCollapsibleHeader
-                title='BUSINESSES / ORGANIZATIONS'
-                expanded={showBusiness}
-                onToggle={() => setShowBusiness(!showBusiness)}
-                onAdd={isCurrentUserProfile ? () => openEditProfile("businesses") : undefined}
-                addAccessibilityLabel='Edit businesses'
-              />
-              {showBusiness &&
-                (() => {
+            <ExperienceOverviewCard
+              title='Businesses'
+              icon='business'
+              iconColor={SL.blue}
+              iconBg={SL.blueSoft}
+              expanded={showBusiness}
+              onToggle={() => setShowBusiness(!showBusiness)}
+              onAdd={isCurrentUserProfile ? () => openEditProfile("businesses") : undefined}
+              addLabel='Edit businesses'
+              darkMode={darkMode}
+            >
+              {(() => {
                   const businessesToShow = Array.isArray(businessesData)
                     ? businessesData.filter((b) => {
                         if (getBusinessModeratedState(b) === BUSINESS_MODERATED_ACKNOWLEDGED) return false;
@@ -3479,10 +3562,10 @@ const ProfileScreen = ({ route, navigation }) => {
                         <View
                           key={`biz-${business.profile_business_uid || business.business_uid || "unknown"}-${index}`}
                           style={[
-                            styles.sectionItemContainer,
-                            darkMode && styles.darkSectionItemContainer,
+                            index > 0 && styles.expOverviewItemDivider,
+                            index > 0 && darkMode && styles.expOverviewItemDividerDark,
                             businessTakenDown && (darkMode ? styles.darkTakenDownOfferingCard : styles.takenDownOfferingCard),
-                            index > 0 && { marginTop: 4 },
+                            businessTakenDown && styles.expOverviewFlaggedItem,
                           ]}
                         >
                           {businessModeratedBlocked ? <BusinessModerationBanner item={business} darkMode={darkMode} /> : null}
@@ -3525,31 +3608,15 @@ const ProfileScreen = ({ route, navigation }) => {
                       );
                     })
                   ) : (
-                    <Text style={[styles.inputText, darkMode && styles.darkInputText, styles.emptySectionPlaceholder, { fontStyle: "italic", color: "#666" }]}>No businesses added yet</Text>
+                    <ProfileSectionEmpty darkMode={darkMode}>{isCurrentUserProfile ? "Add businesses in Edit Profile." : "No businesses yet."}</ProfileSectionEmpty>
                   );
                 })()}
-            </View>
+            </ExperienceOverviewCard>
           )}
 
           {/* Reviews — collapsible section */}
           {profileTab === "reviews" ? (
-            <View style={styles.fieldContainer}>
-              <ProfileCollapsibleHeader
-                title='MY REVIEWS OF BUSINESSES'
-                expanded={showReviews}
-                onToggle={() => setShowReviews(!showReviews)}
-                onAdd={
-                  isCurrentUserProfile
-                    ? () => {
-                        setReviewSearchQuery("");
-                        setReviewSearchResults([]);
-                        setReviewSearchDone(false);
-                        setReviewSearchVisible(true);
-                      }
-                    : undefined
-                }
-                addAccessibilityLabel='Add a business review'
-              />
+            <>
               {/* Review search overlay modal */}
               <Modal
                 visible={reviewSearchVisible}
@@ -3754,12 +3821,31 @@ const ProfileScreen = ({ route, navigation }) => {
                   </View>
                 </KeyboardAvoidingView>
               </Modal>
-              {showReviews &&
-                (user.ratings && user.ratings.length > 0 ? (
+              <ExperienceOverviewCard
+                title='My Reviews'
+                icon='star'
+                iconColor={SL.blue}
+                iconBg={SL.blueSoft}
+                expanded={showReviews}
+                onToggle={() => setShowReviews(!showReviews)}
+                onAdd={
+                  isCurrentUserProfile
+                    ? () => {
+                        setReviewSearchQuery("");
+                        setReviewSearchResults([]);
+                        setReviewSearchDone(false);
+                        setReviewSearchVisible(true);
+                      }
+                    : undefined
+                }
+                addLabel='Add a business review'
+                darkMode={darkMode}
+              >
+                {user.ratings && user.ratings.length > 0 ? (
                   user.ratings.map((review, index) => (
                     <TouchableOpacity
                       key={review.rating_uid || index}
-                      style={[styles.inputContainer, darkMode && styles.darkInputContainer, index > 0 && { marginTop: 4 }]}
+                      style={[index > 0 && styles.expOverviewItemDivider, index > 0 && darkMode && styles.expOverviewItemDividerDark]}
                       onPress={() => navigation.navigate("BusinessProfile", { business_uid: review.rating_business_id })}
                       activeOpacity={0.7}
                     >
@@ -3779,9 +3865,10 @@ const ProfileScreen = ({ route, navigation }) => {
                     </TouchableOpacity>
                   ))
                 ) : (
-                  <Text style={[styles.inputText, darkMode && styles.darkInputText, styles.emptySectionPlaceholder, { fontStyle: "italic", color: "#666" }]}>No reviews yet</Text>
-                ))}
-            </View>
+                  <ProfileSectionEmpty darkMode={darkMode}>No reviews yet</ProfileSectionEmpty>
+                )}
+              </ExperienceOverviewCard>
+            </>
           ) : null}
         </ScrollView>
 
@@ -4203,6 +4290,10 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     fontSize: 12,
   },
+  profileMatchButtonAboveBounty: {
+    alignSelf: "flex-end",
+    marginTop: 0,
+  },
   profileMatchButton: {
     flexDirection: "row",
     alignItems: "center",
@@ -4249,6 +4340,130 @@ const styles = StyleSheet.create({
     alignItems: "center",
     padding: 4,
   },
+  expOverviewCard: {
+    backgroundColor: SL.cardBg,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: SL.cardBorder,
+    padding: 14,
+    marginTop: 12,
+  },
+  expOverviewCardDark: {
+    backgroundColor: "#2d2d2d",
+    borderColor: "#404040",
+  },
+  expOverviewHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  expOverviewHeaderOpen: {
+    marginBottom: 8,
+  },
+  expOverviewIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  expOverviewTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexShrink: 1,
+    gap: 10,
+  },
+  expOverviewTitleHit: {
+    flexShrink: 1,
+  },
+  expOverviewTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: SL.textPrimary,
+  },
+  expOverviewTitleDark: {
+    color: "#ffffff",
+  },
+  expOverviewHeaderSpacer: {
+    flex: 1,
+  },
+  expOverviewAddHit: {
+    flexShrink: 0,
+    transform: [{ translateY: -3 }],
+  },
+  expOverviewAddPlus: {
+    color: SL.blue,
+    fontSize: 28,
+    fontWeight: "300",
+    lineHeight: 28,
+    includeFontPadding: false,
+  },
+  expOverviewStack: {
+    gap: 8,
+  },
+  expOverviewSocialRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+  },
+  expOverviewSocialTitle: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: "700",
+    color: SL.textPrimary,
+  },
+  expOverviewFlaggedItem: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 10,
+  },
+  expOverviewItemDivider: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 4,
+    borderTopColor: "#D6E6FA",
+  },
+  expOverviewItemDividerDark: {
+    borderTopColor: "#404040",
+  },
+  expOverviewItemHead: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+  },
+  expOverviewStrong: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: SL.textPrimary,
+    marginBottom: 2,
+  },
+  expOverviewStrongDark: {
+    color: "#ffffff",
+  },
+  expOverviewBodyText: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: SL.textSecondary,
+  },
+  expOverviewBodyTextDark: {
+    color: "#d5dbe3",
+  },
+  expOverviewMeta: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: SL.textMuted,
+  },
+  expOverviewMetaDark: {
+    color: "#aaaaaa",
+  },
+  expOverviewEmpty: {
+    fontSize: 12,
+    color: SL.textMuted,
+    fontStyle: "italic",
+  },
+  expOverviewEmptyDark: {
+    color: "#aaaaaa",
+  },
   sectionHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -4281,7 +4496,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 8,
     paddingHorizontal: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 4,
     borderBottomColor: "#e8e8e8",
   },
   giftTableHeaderRow: {
@@ -4326,7 +4541,6 @@ const styles = StyleSheet.create({
   giftColLink: { flex: 1.1, paddingRight: 4, minWidth: 0 },
   giftColNote: { flex: 2, minWidth: 0 },
   offeringCartButton: {
-    marginRight: 12,
     justifyContent: "center",
     alignItems: "center",
   },
