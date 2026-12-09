@@ -4419,7 +4419,7 @@ const styles = StyleSheet.create({
   },
   offeringOwnerActions: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-end",
     marginTop: 10,
     paddingTop: 10,
     borderTopWidth: 1,

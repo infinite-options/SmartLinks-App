@@ -62,7 +62,12 @@ export default function PostOwnerStats({ kind, uid, ownerUid, variant = "card" }
   );
 
   if (inline) {
-    return <View style={styles.inlineWrap}>{statsRow}</View>;
+    return (
+      <View style={styles.inlineWrap}>
+        <Text style={styles.title}>Only you can see this</Text>
+        {statsRow}
+      </View>
+    );
   }
 
   return (
