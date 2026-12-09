@@ -820,7 +820,15 @@ const editSectionStyles = StyleSheet.create({
 const EditProfileScreen = ({ route, navigation }) => {
   const { darkMode } = useDarkMode();
   const { hasUnread, unreadMessageCount } = useUnread();
-  const { user, profile_uid: routeProfileUID, businessesData: preFetchedBusinessesData, focusSection: focusSectionParam, focusAt: focusAtParam } = route.params || {};
+  const {
+    user,
+    profile_uid: routeProfileUID,
+    businessesData: preFetchedBusinessesData,
+    focusSection: focusSectionParam,
+    focusAt: focusAtParam,
+    focusExpertiseUid: focusExpertiseUidParam,
+  } = route.params || {};
+  const focusExpertiseUid = String(focusExpertiseUidParam || "").trim();
   const initialFormProfileUid = (routeProfileUID || user?.profile_uid || "").trim();
   const [profileUID, setProfileUID] = useState(routeProfileUID || user?.profile_uid || "");
   const scrollViewRef = useRef(null);
@@ -3285,6 +3293,7 @@ const EditProfileScreen = ({ route, navigation }) => {
                   state: formData.state,
                 }}
                 darkMode={darkMode}
+                focusExpertiseUid={focusExpertiseUid}
                 onInputFocus={(inputRef, options) => {
                   scrollNewCardToMiddleIfNeeded(inputRef, options);
                 }}

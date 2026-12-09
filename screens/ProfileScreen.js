@@ -24,6 +24,7 @@ import { Ionicons } from "@expo/vector-icons";
 // import axios from 'axios';
 import SeekingCardDetails from "../components/SeekingCardDetails";
 import OfferingCardDetails from "../components/OfferingCardDetails";
+import PostOwnerStats from "../components/PostOwnerStats";
 import MiniCard from "../components/MiniCard";
 import ConnectionPathChain from "../components/ConnectionPathChain";
 import { mapBusinessToMiniCard } from "../utils/mapBusinessToMiniCard";
@@ -70,6 +71,7 @@ import { getBusinessSuggestions as fetchGooglePlaces, getPlaceAddressDetails } f
 import { isWishEnded } from "../utils/wishUtils";
 import { resolveProfileItemImageUri } from "../utils/resolveProfileItemImageUri";
 import ProfileSectionItemImage from "../components/ProfileSectionItemImage";
+import ProfileItemEditIcon from "../components/ProfileItemEditIcon";
 import ReviewImageStrip from "../components/ReviewImageStrip";
 import { formatExpertiseModeForDisplay, getExpertiseModeIoniconNames } from "../utils/expertiseMode";
 import { resolveAudienceLevel, resolveVisibilityLevel } from "../components/ConnectionVisibilityPicker";
@@ -91,7 +93,14 @@ import { expertiseCartPersistedFields, expertiseDataForCartModal, profileDataFor
 import { upsertExpertiseCartItem } from "../utils/expertiseCartStorage";
 import { getHeaderColors } from "../config/headerColors";
 import { isSocialLinksSectionPublic } from "../utils/profileSectionDefaults";
-import { getOfferingModeratedState, isOfferingModeratedBlocked, MODERATED_ACKNOWLEDGED, MODERATED_TAKEN_DOWN, normalizeOfferingModeration } from "../utils/offeringModeration";
+import {
+  canOfferingBeEdited,
+  getOfferingModeratedState,
+  isOfferingModeratedBlocked,
+  MODERATED_ACKNOWLEDGED,
+  MODERATED_TAKEN_DOWN,
+  normalizeOfferingModeration,
+} from "../utils/offeringModeration";
 import { buildOfferingCardModel } from "../utils/offeringResubmission";
 import { getSeekingModeratedState, isSeekingModeratedBlocked, normalizeSeekingModeration } from "../utils/seekingModeration";
 import { pickSeekingListingCommerceFields } from "../utils/wishResubmission";
@@ -2128,13 +2137,55 @@ const ProfileScreen = ({ route, navigation }) => {
     };
   })();
 
-  const openEditProfile = (focusSection) =>
+  const openEditProfile = (focusSection, extraParams = {}) =>
     navigation.navigate("EditProfile", {
       user: user,
       profile_uid: profileUID,
       businessesData: businessesData,
       ...(focusSection ? { focusSection, focusAt: Date.now() } : {}),
+      ...extraParams,
     });
+
+  const openEditCapability = (expertiseUid) => {
+    const uid = String(expertiseUid || "").trim();
+    openEditProfile("capabilities", uid ? { focusExpertiseUid: uid } : {});
+  };
+
+  const deleteCapabilityFromProfile = (expertiseUid, title) => {
+    const uid = String(expertiseUid || "").trim();
+    if (!uid || !isCurrentUserProfile) return;
+    const label = sanitizeText(title) || "this offering";
+    Alert.alert("Delete Offering", `Remove ${label} from your profile?`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            const payload = new FormData();
+            payload.append("delete_expertises", JSON.stringify([uid]));
+            const response = await fetch(`${ProfileScreenAPI}?profile_uid=${encodeURIComponent(String(profileUID || "").trim())}`, {
+              method: "PUT",
+              body: payload,
+              headers: { Accept: "application/json" },
+            });
+            if (!response.ok) {
+              throw new Error(`Delete failed (${response.status})`);
+            }
+            setUser((prev) => {
+              if (!prev) return prev;
+              const nextExpertise = (prev.expertise || []).filter((exp) => String(exp.profile_expertise_uid || "").trim() !== uid);
+              return { ...prev, expertise: nextExpertise };
+            });
+            fetchUserData(profileUID);
+          } catch (error) {
+            console.warn("[ProfileScreen] deleteCapabilityFromProfile failed:", error);
+            Alert.alert("Error", "Could not delete this offering. Please try again.");
+          }
+        },
+      },
+    ]);
+  };
 
   const guestAuthParams = {
     ...(profileUID || routeProfileUID ? { profile_uid: profileUID || routeProfileUID } : {}),
@@ -2147,6 +2198,9 @@ const ProfileScreen = ({ route, navigation }) => {
   const profilePageBg = darkMode ? "#1a1a1a" : "#D6E6FA";
   const profileSoftSurface = darkMode ? null : SL.pageBg;
   const profileLineColor = darkMode ? null : profilePageBg;
+  // Capability item cards use soft blue; Cost/Bounty/mode pills use white for contrast on those cards.
+  const capabilityCardSurface = darkMode ? null : SL.pageBg;
+  const capabilitySoftSurface = darkMode ? null : SL.cardBg;
 
   return (
     <View style={[styles.pageContainer, { backgroundColor: profilePageBg }, darkMode && styles.darkPageContainer]}>
@@ -2717,7 +2771,7 @@ const ProfileScreen = ({ route, navigation }) => {
                             metaTextStyle={[styles.inputText, styles.seekingMetaText, darkMode && styles.darkSeekingMetaText]}
                             showSkedul
                             aboveBounty={findSeekersBtn}
-                            softSurfaceColor={profileSoftSurface}
+                            softSurfaceColor={capabilitySoftSurface}
                             softLineColor={profileLineColor}
                           />
                         </>
@@ -2784,11 +2838,41 @@ const ProfileScreen = ({ route, navigation }) => {
                             </TouchableOpacity>
                           </View>
                         ) : null;
+                      const ownerCapabilityActions =
+                        isCurrentUserProfile && offeringUid ? (
+                          <View style={[styles.offeringOwnerActions, darkMode && styles.offeringOwnerActionsDark]}>
+                            <PostOwnerStats kind='offering' uid={offeringUid} ownerUid={profileUID} variant='inline' />
+                            <View style={styles.offeringOwnerActionsSpacer} />
+                            {canOfferingBeEdited(exp) ? (
+                              <>
+                                <TouchableOpacity
+                                  onPress={() => openEditCapability(offeringUid)}
+                                  style={[styles.offeringOwnerActionButton, styles.offeringOwnerEditButton, darkMode && styles.offeringOwnerEditButtonDark]}
+                                  activeOpacity={0.8}
+                                  accessibilityRole='button'
+                                  accessibilityLabel='Edit offering'
+                                >
+                                  <ProfileItemEditIcon size={18} tintColor={darkMode ? "#f0c0c0" : "#9e4545"} />
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                  onPress={() => deleteCapabilityFromProfile(offeringUid, exp.name || exp.profile_expertise_title)}
+                                  style={[styles.offeringOwnerActionButton, styles.offeringOwnerDeleteButton, darkMode && styles.offeringOwnerDeleteButtonDark]}
+                                  activeOpacity={0.8}
+                                  accessibilityRole='button'
+                                  accessibilityLabel='Delete offering'
+                                >
+                                  <Ionicons name='trash-outline' size={16} color={darkMode ? "#f87171" : "#dc2626"} />
+                                </TouchableOpacity>
+                              </>
+                            ) : null}
+                          </View>
+                        ) : null;
                       const cardShellStyle = [
-                        index > 0 && styles.expOverviewItemDivider,
-                        index > 0 && darkMode && styles.expOverviewItemDividerDark,
+                        styles.capabilityItemCard,
+                        darkMode && styles.capabilityItemCardDark,
+                        !darkMode && capabilityCardSurface ? { backgroundColor: capabilityCardSurface } : null,
+                        index > 0 && styles.capabilityItemCardSpacing,
                         offeringTakenDown && (darkMode ? styles.darkTakenDownOfferingCard : styles.takenDownOfferingCard),
-                        offeringTakenDown && styles.expOverviewFlaggedItem,
                       ];
                       const assignOfferingCardRef = (node) => {
                         if (offeringUid) offeringCardRefs.current[offeringUid] = node;
@@ -2822,6 +2906,7 @@ const ProfileScreen = ({ route, navigation }) => {
                       return (
                         <View key={offeringUid || index} ref={assignOfferingCardRef} collapsable={false} style={cardShellStyle}>
                           {offeringBody}
+                          {ownerCapabilityActions}
                           {messageAboutOfferingBtn}
                         </View>
                       );
@@ -4317,6 +4402,59 @@ const styles = StyleSheet.create({
   },
   darkProfileMatchButtonText: {
     color: "#e8d4ff",
+  },
+  capabilityItemCard: {
+    backgroundColor: SL.pageBg,
+    borderWidth: 1,
+    borderColor: SL.cardBorder,
+    borderRadius: 8,
+    padding: 12,
+  },
+  capabilityItemCardDark: {
+    backgroundColor: "#252525",
+    borderColor: "#404040",
+  },
+  capabilityItemCardSpacing: {
+    marginTop: 10,
+  },
+  offeringOwnerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: "#e5e7eb",
+    gap: 8,
+  },
+  offeringOwnerActionsDark: {
+    borderTopColor: "#404040",
+  },
+  offeringOwnerActionsSpacer: {
+    flex: 1,
+  },
+  offeringOwnerActionButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+  },
+  offeringOwnerEditButton: {
+    borderColor: "#e8bcbc",
+    backgroundColor: "#fdf5f5",
+  },
+  offeringOwnerEditButtonDark: {
+    borderColor: "#B46464",
+    backgroundColor: "#3a2828",
+  },
+  offeringOwnerDeleteButton: {
+    borderColor: "#fecaca",
+    backgroundColor: "#fef2f2",
+  },
+  offeringOwnerDeleteButtonDark: {
+    borderColor: "#991b1b",
+    backgroundColor: "#3f1d1d",
   },
   offeringActionRow: {
     flexDirection: "row",

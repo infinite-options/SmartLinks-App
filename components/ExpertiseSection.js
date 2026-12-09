@@ -176,6 +176,8 @@ const ExpertiseSection = ({
   singleItemMode = false,
   disableDelete = false,
   hideItemVisibilityToggle = false,
+  /** When set (e.g. from Profile Edit), open that offering in the inline editor. */
+  focusExpertiseUid = "",
 }) => {
   // Stores each rendered card's ref by index so parent can scroll to the new one.
   const cardRefs = useRef({});
@@ -219,6 +221,17 @@ const ExpertiseSection = ({
     setShowForm(true);
     scrollToCard(index);
   };
+
+  const focusExpertiseUidTrimmed = String(focusExpertiseUid || "").trim();
+  const appliedFocusExpertiseUidRef = useRef("");
+  useEffect(() => {
+    if (!focusExpertiseUidTrimmed || !Array.isArray(expertise) || expertise.length === 0) return;
+    if (appliedFocusExpertiseUidRef.current === focusExpertiseUidTrimmed) return;
+    const index = expertise.findIndex((item) => String(item?.profile_expertise_uid || "").trim() === focusExpertiseUidTrimmed);
+    if (index < 0) return;
+    appliedFocusExpertiseUidRef.current = focusExpertiseUidTrimmed;
+    startEditOffering(index);
+  }, [focusExpertiseUidTrimmed, expertise]);
 
   const doneEditOffering = () => {
     if (editingIndex === null) {
@@ -981,8 +994,6 @@ const ExpertiseSection = ({
                 item={item}
                 profileUid={profileUid}
                 darkMode={darkMode}
-                onEdit={() => startEditOffering(index)}
-                onDelete={() => deleteExpertise(index)}
                 onVisibilityChange={hideItemVisibilityToggle ? undefined : (level) => handleEntryVisibilityChange(index, level)}
               />
               {isIncomplete ? (

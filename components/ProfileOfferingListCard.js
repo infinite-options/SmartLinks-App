@@ -83,10 +83,10 @@ export default function ProfileOfferingListCard({
 const styles = StyleSheet.create({
   card: {
     borderWidth: 1,
-    borderColor: "#e5e7eb",
-    borderRadius: 12,
+    borderColor: "#ccc",
+    borderRadius: 8,
     padding: 12,
-    backgroundColor: "#fff",
+    backgroundColor: "#F5F5F5",
   },
   cardDark: {
     borderColor: "#404040",
