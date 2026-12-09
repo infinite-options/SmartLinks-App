@@ -9,6 +9,7 @@ import { SEEKING_FORM_ACCENT, SEEKING_FORM_ACCENT_DARK } from "../utils/profileI
 import { resolveProfileItemImageUri } from "../utils/resolveProfileItemImageUri";
 import { buildOfferingCardModel } from "../utils/offeringResubmission";
 import ConnectionVisibilityPicker from "./ConnectionVisibilityPicker";
+import { SL } from "../config/smartLinksTheme";
 
 function resolveDisplayUri(item, profileUid) {
   const pending = item?._expNewImageUri;
@@ -16,7 +17,7 @@ function resolveDisplayUri(item, profileUid) {
   return resolveProfileItemImageUri(item?.profile_expertise_image, profileUid);
 }
 
-/** Collapsed offering row for Edit Profile — matches profile listing with edit/delete actions. */
+/** Collapsed offering row — Edit Profile list, or Profile Capabilities card preview. */
 export default function ProfileOfferingListCard({
   item,
   profileUid = "",
@@ -26,39 +27,62 @@ export default function ProfileOfferingListCard({
   showActions = true,
   showModerationBanner = true,
   onVisibilityChange,
+  /** Match ProfileScreen Capabilities card chrome (soft blue card, white Cost/Bounty, detail layout). */
+  profileMatch = false,
+  showFindSeekersPreview = false,
 }) {
-  const title = String(item?.name || "").trim() || "Untitled offering";
-  const description = String(item?.description || "").trim();
+  const title = String(item?.name || item?.profile_expertise_title || "").trim() || "Untitled offering";
+  const description = String(item?.description || item?.profile_expertise_description || "").trim();
   const imageUri = resolveDisplayUri(item, profileUid);
   const offering = buildOfferingCardModel(item, profileUid);
   const showFooter = showActions && (onEdit || onDelete);
 
+  const softSurfaceColor = profileMatch && !darkMode ? SL.cardBg : null;
+  const softLineColor = profileMatch && !darkMode ? "#D6E6FA" : null;
+
+  const findSeekersPreview =
+    profileMatch && showFindSeekersPreview ? (
+      <View style={[styles.findSeekersBtn, darkMode && styles.findSeekersBtnDark]} pointerEvents='none'>
+        <Ionicons name='people-outline' size={14} color={darkMode ? "#e8d4ff" : "#5B2C8A"} style={{ marginRight: 5 }} />
+        <Text style={[styles.findSeekersText, darkMode && styles.findSeekersTextDark]}>Find seekers</Text>
+      </View>
+    ) : null;
+
   return (
-    <View style={[styles.card, darkMode && styles.cardDark]}>
+    <View style={[styles.card, darkMode && styles.cardDark, profileMatch && styles.cardProfile, profileMatch && darkMode && styles.cardProfileDark]}>
       {showModerationBanner ? <OfferingModerationBanner item={item} darkMode={darkMode} compact /> : null}
-      <View style={styles.topRow}>
+      <View style={[styles.topRow, profileMatch && styles.topRowProfile]}>
         <ProfileSectionItemImage section='offering' imageUri={imageUri} imageIsPublic={item?.profile_expertise_image_is_public} size={56} darkMode={darkMode} />
         <View style={styles.textColumn}>
           <View style={styles.titleRow}>
-            <Text style={[styles.title, darkMode && styles.titleDark]} numberOfLines={2}>
+            <Text style={[styles.title, darkMode && styles.titleDark, profileMatch && styles.titleProfile]} numberOfLines={profileMatch ? undefined : 2}>
               {title}
             </Text>
-            {onVisibilityChange ? (
+            {!profileMatch && onVisibilityChange ? (
               <ConnectionVisibilityPicker value={item?.visibility} onChange={onVisibilityChange} darkMode={darkMode} allowCircleLevel allowMultiDegree />
-            ) : item?.isPublic === false ? (
+            ) : !profileMatch && item?.isPublic === false ? (
               <View style={[styles.hiddenBadge, darkMode && styles.hiddenBadgeDark]}>
                 <Text style={styles.hiddenBadgeText}>Hidden</Text>
               </View>
             ) : null}
           </View>
           {description ? (
-            <Text style={[styles.description, darkMode && styles.descriptionDark]} numberOfLines={2}>
+            <Text style={[styles.description, darkMode && styles.descriptionDark, profileMatch && styles.descriptionProfile]} numberOfLines={profileMatch ? undefined : 2}>
               {description}
             </Text>
           ) : null}
         </View>
       </View>
-      <OfferingCardDetails offering={offering} darkMode={darkMode} variant='list' metaTextStyle={[styles.metaText, darkMode && styles.metaTextDark]} showSkedul />
+      <OfferingCardDetails
+        offering={offering}
+        darkMode={darkMode}
+        variant={profileMatch ? "detail" : "list"}
+        metaTextStyle={[styles.metaText, darkMode && styles.metaTextDark]}
+        showSkedul
+        aboveBounty={findSeekersPreview}
+        softSurfaceColor={softSurfaceColor}
+        softLineColor={softLineColor}
+      />
       {showFooter ? (
         <View style={[styles.footer, darkMode && styles.footerDark]}>
           <View style={styles.footerSpacer} />
@@ -92,11 +116,22 @@ const styles = StyleSheet.create({
     borderColor: "#404040",
     backgroundColor: "#2d2d2d",
   },
+  cardProfile: {
+    backgroundColor: SL.pageBg,
+    borderColor: SL.cardBorder,
+  },
+  cardProfileDark: {
+    backgroundColor: "#252525",
+    borderColor: "#404040",
+  },
   topRow: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 10,
     marginBottom: 4,
+  },
+  topRowProfile: {
+    marginBottom: 8,
   },
   textColumn: {
     flex: 1,
@@ -114,6 +149,9 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: "#111827",
   },
+  titleProfile: {
+    fontWeight: "500",
+  },
   titleDark: {
     color: "#f9fafb",
   },
@@ -121,6 +159,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: "#4b5563",
     lineHeight: 20,
+  },
+  descriptionProfile: {
+    color: "#666",
   },
   descriptionDark: {
     color: "#d1d5db",
@@ -145,6 +186,30 @@ const styles = StyleSheet.create({
   },
   metaTextDark: {
     color: "#bbb",
+  },
+  findSeekersBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    marginTop: 10,
+    paddingVertical: 5,
+    paddingHorizontal: 9,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#C9A9E8",
+    backgroundColor: "rgba(156, 69, 247, 0.08)",
+  },
+  findSeekersBtnDark: {
+    borderColor: "#6B4A8A",
+    backgroundColor: "rgba(156, 69, 247, 0.18)",
+  },
+  findSeekersText: {
+    color: "#5B2C8A",
+    fontWeight: "600",
+    fontSize: 12,
+  },
+  findSeekersTextDark: {
+    color: "#e8d4ff",
   },
   footer: {
     flexDirection: "row",

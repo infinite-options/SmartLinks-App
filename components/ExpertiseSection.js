@@ -176,6 +176,8 @@ const ExpertiseSection = ({
   singleItemMode = false,
   disableDelete = false,
   hideItemVisibilityToggle = false,
+  /** Hide Cancel/Done in the form footer (parent page provides Cancel/Save). */
+  hideFormFooterButtons = false,
   /** When set (e.g. from Profile Edit), open that offering in the inline editor. */
   focusExpertiseUid = "",
 }) => {
@@ -192,6 +194,12 @@ const ExpertiseSection = ({
   const [addressSuggestionsByIndex, setAddressSuggestionsByIndex] = useState({});
   const [addressLoadingIndex, setAddressLoadingIndex] = useState(null);
   const addressDebounceRefs = useRef({});
+  // Description box: ~2-line min; grows with content up to a cap, then scrolls.
+  const [descriptionHeight, setDescriptionHeight] = useState(54);
+  const DESC_MIN_HEIGHT = 54;
+  const DESC_MAX_HEIGHT = 160;
+  const DESC_LINE_HEIGHT = 20;
+  const DESC_VERTICAL_PAD = 14;
 
   const isOfferingEmpty = (item) =>
     !String(item?.name || "").trim() && !String(item?.description || "").trim() && !String(item?.cost || "").trim();
@@ -215,8 +223,19 @@ const ExpertiseSection = ({
     }, 150);
   };
 
+  const estimateDescriptionHeight = (text) => {
+    const value = String(text || "");
+    if (!value) return DESC_MIN_HEIGHT;
+    const newlineLines = value.split("\n").length;
+    // Rough wrap estimate so web gets a sensible size before/without contentSize.
+    const wrappedLines = value.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 42)), 0);
+    const lines = Math.max(2, newlineLines, wrappedLines);
+    return Math.min(DESC_MAX_HEIGHT, Math.max(DESC_MIN_HEIGHT, lines * DESC_LINE_HEIGHT + DESC_VERTICAL_PAD));
+  };
+
   const startEditOffering = (index) => {
     editSnapshotRef.current = JSON.parse(JSON.stringify(expertise[index] || {}));
+    setDescriptionHeight(estimateDescriptionHeight(expertise[index]?.description));
     setEditingIndex(index);
     setShowForm(true);
     scrollToCard(index);
@@ -225,13 +244,23 @@ const ExpertiseSection = ({
   const focusExpertiseUidTrimmed = String(focusExpertiseUid || "").trim();
   const appliedFocusExpertiseUidRef = useRef("");
   useEffect(() => {
-    if (!focusExpertiseUidTrimmed || !Array.isArray(expertise) || expertise.length === 0) return;
+    if (!Array.isArray(expertise) || expertise.length === 0) return;
+    if (singleItemMode && !showForm) {
+      const index = focusExpertiseUidTrimmed
+        ? expertise.findIndex((item) => String(item?.profile_expertise_uid || "").trim() === focusExpertiseUidTrimmed)
+        : 0;
+      if (index < 0) return;
+      if (focusExpertiseUidTrimmed) appliedFocusExpertiseUidRef.current = focusExpertiseUidTrimmed;
+      startEditOffering(index);
+      return;
+    }
+    if (!focusExpertiseUidTrimmed) return;
     if (appliedFocusExpertiseUidRef.current === focusExpertiseUidTrimmed) return;
     const index = expertise.findIndex((item) => String(item?.profile_expertise_uid || "").trim() === focusExpertiseUidTrimmed);
     if (index < 0) return;
     appliedFocusExpertiseUidRef.current = focusExpertiseUidTrimmed;
     startEditOffering(index);
-  }, [focusExpertiseUidTrimmed, expertise]);
+  }, [focusExpertiseUidTrimmed, expertise, singleItemMode, showForm]);
 
   const doneEditOffering = () => {
     if (editingIndex === null) {
@@ -336,6 +365,7 @@ const ExpertiseSection = ({
       _expImageError: false,
     };
     setExpertise([...expertise, newEntry]);
+    setDescriptionHeight(DESC_MIN_HEIGHT);
     setEditingIndex(newIndex);
     setShowForm(true);
   };
@@ -1009,7 +1039,14 @@ const ExpertiseSection = ({
           <View style={styles.livePreviewBlock}>
           <View style={styles.previewSection}>
             <Text style={[styles.previewLabel, darkMode && styles.previewLabelDark]}>Customer preview</Text>
-            <ProfileOfferingListCard item={item} profileUid={profileUid} darkMode={darkMode} showActions={false} showModerationBanner={false} />
+            <ProfileOfferingListCard
+              item={item}
+              profileUid={profileUid}
+              darkMode={darkMode}
+              showActions={false}
+              showModerationBanner={false}
+              profileMatch={singleItemMode}
+            />
           </View>
 
           <View style={[formStyles.container, formStyles.containerAfterPreview, darkMode && formStyles.darkContainer]}>
@@ -1066,21 +1103,49 @@ const ExpertiseSection = ({
                 onChangeText={(text) => handleInputChange(index, "name", text)}
               />
               <Text style={[formStyles.fieldLabel, darkMode && formStyles.darkFieldLabel, { marginTop: 10 }]}>Description</Text>
-              <TextInput
-                style={[
-                  formStyles.fieldInput,
-                  formStyles.descriptionInput,
-                  darkMode && formStyles.darkFieldInput,
-                  !String(item.description || "").trim() && formStyles.fieldInputError,
-                ]}
-                placeholder='Description *'
-                {...editProfilePlaceholderProps(darkMode)}
-                value={item.description}
-                onChangeText={(text) => handleInputChange(index, "description", text)}
-                multiline={true}
-                textAlignVertical='top'
-                scrollEnabled={true}
-              />
+              {(() => {
+                const hasDescriptionText = String(item.description || "").length > 0;
+                const descBoxHeight = hasDescriptionText
+                  ? Math.min(DESC_MAX_HEIGHT, Math.max(DESC_MIN_HEIGHT, descriptionHeight))
+                  : DESC_MIN_HEIGHT;
+                return (
+                  <TextInput
+                    style={[
+                      formStyles.fieldInput,
+                      {
+                        minHeight: DESC_MIN_HEIGHT,
+                        maxHeight: DESC_MAX_HEIGHT,
+                        lineHeight: DESC_LINE_HEIGHT,
+                        textAlignVertical: "top",
+                        height: descBoxHeight,
+                      },
+                      darkMode && formStyles.darkFieldInput,
+                      !String(item.description || "").trim() && formStyles.fieldInputError,
+                    ]}
+                    placeholder='Description *'
+                    {...editProfilePlaceholderProps(darkMode)}
+                    value={item.description}
+                    onChangeText={(text) => {
+                      handleInputChange(index, "description", text);
+                      setDescriptionHeight(estimateDescriptionHeight(text));
+                    }}
+                    multiline
+                    textAlignVertical='top'
+                    scrollEnabled={descBoxHeight >= DESC_MAX_HEIGHT}
+                    onContentSizeChange={(event) => {
+                      // Native: refine from measured content. Skip web — contentSize mirrors
+                      // the styled height and caused the box to inflate to maxHeight.
+                      if (Platform.OS === "web") return;
+                      if (!String(item.description || "").length) return;
+                      const next = Math.ceil(event.nativeEvent.contentSize.height);
+                      setDescriptionHeight((prev) => {
+                        if (Math.abs(next - prev) < 2) return prev;
+                        return Math.min(DESC_MAX_HEIGHT, Math.max(DESC_MIN_HEIGHT, next));
+                      });
+                    }}
+                  />
+                );
+              })()}
             </View>
           </View>
 
@@ -1825,37 +1890,39 @@ const ExpertiseSection = ({
           {isEditing && missingRequirements.length > 0 ? (
             <View style={[styles.missingChecklist, darkMode && styles.missingChecklistDark]}>
               <Text style={[styles.missingChecklistText, darkMode && styles.missingChecklistTextDark]}>
-                Still needed before Done: {missingRequirements.join(", ")}
+                Still needed before {hideFormFooterButtons ? "Save" : "Done"}: {missingRequirements.join(", ")}
               </Text>
             </View>
           ) : null}
 
-          <View style={styles.formFooterButtons}>
-            <TouchableOpacity style={[styles.formCancelButton, darkMode && styles.formCancelButtonDark]} onPress={cancelEditOffering} activeOpacity={0.8}>
-              <Text style={[styles.formCancelButtonText, darkMode && styles.formCancelButtonTextDark]}>Cancel</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.formDoneButton,
-                darkMode && styles.formDoneButtonDark,
-                !canFinishOffering && styles.formDoneButtonDisabled,
-                !canFinishOffering && darkMode && styles.formDoneButtonDisabledDark,
-              ]}
-              onPress={doneEditOffering}
-              disabled={!canFinishOffering}
-              activeOpacity={0.8}
-            >
-              <Text
+          {!hideFormFooterButtons ? (
+            <View style={styles.formFooterButtons}>
+              <TouchableOpacity style={[styles.formCancelButton, darkMode && styles.formCancelButtonDark]} onPress={cancelEditOffering} activeOpacity={0.8}>
+                <Text style={[styles.formCancelButtonText, darkMode && styles.formCancelButtonTextDark]}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
                 style={[
-                  styles.formDoneButtonText,
-                  darkMode && styles.formDoneButtonTextDark,
-                  !canFinishOffering && styles.formDoneButtonTextDisabled,
+                  styles.formDoneButton,
+                  darkMode && styles.formDoneButtonDark,
+                  !canFinishOffering && styles.formDoneButtonDisabled,
+                  !canFinishOffering && darkMode && styles.formDoneButtonDisabledDark,
                 ]}
+                onPress={doneEditOffering}
+                disabled={!canFinishOffering}
+                activeOpacity={0.8}
               >
-                Done
-              </Text>
-            </TouchableOpacity>
-          </View>
+                <Text
+                  style={[
+                    styles.formDoneButtonText,
+                    darkMode && styles.formDoneButtonTextDark,
+                    !canFinishOffering && styles.formDoneButtonTextDisabled,
+                  ]}
+                >
+                  Done
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
           </View>
           </View>
           ) : null}

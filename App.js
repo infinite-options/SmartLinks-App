@@ -65,6 +65,7 @@ import ProfileScreen from "./screens/ProfileScreen";
 import ProfileModerationScreen from "./screens/ProfileModerationScreen";
 import BusinessModerationScreen from "./screens/BusinessModerationScreen";
 import EditProfileScreen from "./screens/EditProfileScreen";
+import EditCapabilityScreen from "./screens/EditCapabilityScreen";
 import SettingsScreen from "./screens/SettingsScreen";
 import AccountScreen from "./screens/AccountScreen";
 import SearchScreen from "./screens/SearchScreen";
@@ -1430,6 +1431,7 @@ export default function App() {
     },
     BusinessSetup: "business-setup",
     EditProfile: "edit-profile",
+    EditCapability: "edit-capability",
     VerifyPhone: "verify-phone",
     ShoppingCart: "cart",
     EveryCircleMap: "map",
@@ -1743,6 +1745,7 @@ export default function App() {
                     <Stack.Screen name='Profile' component={ProfileScreen} />
                     <Stack.Screen name='ProfileModeration' component={ProfileModerationScreen} options={{ headerShown: false }} />
                     <Stack.Screen name='EditProfile' component={EditProfileScreen} />
+                    <Stack.Screen name='EditCapability' component={EditCapabilityScreen} options={{ headerShown: false }} />
                     <Stack.Screen name='Settings' component={SettingsScreen} />
                     <Stack.Screen name='Account' component={AccountScreen} />
                     <Stack.Screen name='Connect' component={ConnectScreen} />

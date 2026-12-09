@@ -376,7 +376,7 @@ function ProfileSectionEmpty({ darkMode, children }) {
 const ProfileScreen = ({ route, navigation }) => {
   // modified on 11/08 - for network profile navigation
   // Allows opening a specific user's profile when navigating from the Network screen
-  const { profile_uid: routeProfileUID, profile_personal_url: routePersonalUrlRaw, returnTo, searchState, focusOfferingUid: focusOfferingUidParam, focusOfferingToken } = route.params || {};
+  const { profile_uid: routeProfileUID, profile_personal_url: routePersonalUrlRaw, returnTo, searchState, focusOfferingUid: focusOfferingUidParam, focusOfferingToken, initialTab: initialTabParam } = route.params || {};
   const routePersonalUrl = normalizePersonalUrl(routePersonalUrlRaw);
   const focusOfferingUid = String(focusOfferingUidParam || "").trim();
   const { cartCount: offeringCartCount, openCart: openOfferingCart, refreshCart: refreshOfferingCart } = useHeaderCart(navigation, { returnTo, searchState });
@@ -465,7 +465,16 @@ const ProfileScreen = ({ route, navigation }) => {
   const [profileEventsError, setProfileEventsError] = useState(null);
   const [showReviews, setShowReviews] = useState(true);
   const [showOffering, setShowOffering] = useState(true);
-  const [profileTab, setProfileTab] = useState("overview");
+  const [profileTab, setProfileTab] = useState(() => {
+    const tab = String(initialTabParam || "").trim();
+    return tab || "overview";
+  });
+  useEffect(() => {
+    const tab = String(route.params?.initialTab || "").trim();
+    if (!tab) return;
+    setProfileTab(tab);
+    if (tab === "capabilities") setShowOffering(true);
+  }, [route.params?.initialTab]);
   /** Count of Level 1 (Circles) connections for the profile being viewed. */
   const [level1ConnectionCount, setLevel1ConnectionCount] = useState(null);
   const scrollViewRef = useRef(null);
@@ -2148,7 +2157,15 @@ const ProfileScreen = ({ route, navigation }) => {
 
   const openEditCapability = (expertiseUid) => {
     const uid = String(expertiseUid || "").trim();
-    openEditProfile("capabilities", uid ? { focusExpertiseUid: uid } : {});
+    if (!uid) {
+      openEditProfile("capabilities");
+      return;
+    }
+    navigation.navigate("EditCapability", {
+      user,
+      profile_uid: profileUID,
+      focusExpertiseUid: uid,
+    });
   };
 
   const deleteCapabilityFromProfile = (expertiseUid, title) => {
@@ -2699,7 +2716,7 @@ const ProfileScreen = ({ route, navigation }) => {
                       const findSeekersBtn =
                         isCurrentUserProfile && !offeringModeratedBlocked ? (
                           <TouchableOpacity
-                            style={[styles.profileMatchButton, styles.profileMatchButtonAboveBounty, darkMode && styles.darkProfileMatchButton]}
+                            style={[styles.profileMatchButton, styles.profileMatchButtonInOwnerRow, darkMode && styles.darkProfileMatchButton]}
                             activeOpacity={0.75}
                             onPress={() =>
                               setFindSeekersOffering({
@@ -2770,7 +2787,6 @@ const ProfileScreen = ({ route, navigation }) => {
                             darkMode={darkMode}
                             metaTextStyle={[styles.inputText, styles.seekingMetaText, darkMode && styles.darkSeekingMetaText]}
                             showSkedul
-                            aboveBounty={findSeekersBtn}
                             softSurfaceColor={capabilitySoftSurface}
                             softLineColor={profileLineColor}
                           />
@@ -2843,6 +2859,7 @@ const ProfileScreen = ({ route, navigation }) => {
                           <View style={[styles.offeringOwnerActions, darkMode && styles.offeringOwnerActionsDark]}>
                             <PostOwnerStats kind='offering' uid={offeringUid} ownerUid={profileUID} variant='inline' />
                             <View style={styles.offeringOwnerActionsSpacer} />
+                            {findSeekersBtn}
                             {canOfferingBeEdited(exp) ? (
                               <>
                                 <TouchableOpacity
@@ -4376,6 +4393,10 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   profileMatchButtonAboveBounty: {
+    alignSelf: "flex-end",
+    marginTop: 0,
+  },
+  profileMatchButtonInOwnerRow: {
     alignSelf: "flex-end",
     marginTop: 0,
   },
