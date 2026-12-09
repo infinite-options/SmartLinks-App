@@ -32,7 +32,7 @@ import BottomNavBar from "../components/BottomNavBar";
 import SmartLinksBrandHeader from "../components/SmartLinksBrandHeader";
 import ProfileOverview from "../components/ProfileOverview";
 import { SL, getScreenTheme } from "../config/smartLinksTheme";
-import { normalizeSocialLinks, formatSocialUrlLabel, decodeSocialLinkKey } from "../utils/socialLinksCodec";
+import { decodeSocialLinkKey } from "../utils/socialLinksCodec";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useUnread } from "../contexts/UnreadContext";
 import { useFocusEffect } from "@react-navigation/native";
@@ -456,7 +456,6 @@ const ProfileScreen = ({ route, navigation }) => {
   const [showExperience, setShowExperience] = useState(true);
   const [showEducation, setShowEducation] = useState(true);
   const [showGiftRegistry, setShowGiftRegistry] = useState(true);
-  const [showSocial, setShowSocial] = useState(true);
   const [showBusiness, setShowBusiness] = useState(true);
   const [showEventsCreated, setShowEventsCreated] = useState(true);
   const [showEventsRegistered, setShowEventsRegistered] = useState(true);
@@ -2221,6 +2220,83 @@ const ProfileScreen = ({ route, navigation }) => {
     });
   };
 
+  const openEditAbout = () => {
+    navigation.navigate("EditAbout", {
+      user,
+      profile_uid: profileUID,
+    });
+  };
+
+  const openEditExtras = (focusSection) => {
+    navigation.navigate("EditExtras", {
+      user,
+      profile_uid: profileUID,
+      ...(focusSection ? { focusSection } : {}),
+    });
+  };
+
+  const handleOverviewEditSection = (section) => {
+    if (section === "profile") {
+      openEditAbout();
+      return;
+    }
+    if (section === "social" || section === "interests" || section === "resume") {
+      openEditExtras(section);
+      return;
+    }
+    openEditProfile(section);
+  };
+
+  const openEditExperience = (experienceUid) => {
+    const uid = String(experienceUid || "").trim();
+    if (!uid) {
+      navigation.navigate("EditExperience", {
+        user,
+        profile_uid: profileUID,
+        createNew: true,
+      });
+      return;
+    }
+    navigation.navigate("EditExperience", {
+      user,
+      profile_uid: profileUID,
+      focusExperienceUid: uid,
+    });
+  };
+
+  const openNewEditExperience = () => {
+    navigation.navigate("EditExperience", {
+      user,
+      profile_uid: profileUID,
+      createNew: true,
+    });
+  };
+
+  const openEditEducation = (educationUid) => {
+    const uid = String(educationUid || "").trim();
+    if (!uid) {
+      navigation.navigate("EditEducation", {
+        user,
+        profile_uid: profileUID,
+        createNew: true,
+      });
+      return;
+    }
+    navigation.navigate("EditEducation", {
+      user,
+      profile_uid: profileUID,
+      focusEducationUid: uid,
+    });
+  };
+
+  const openNewEditEducation = () => {
+    navigation.navigate("EditEducation", {
+      user,
+      profile_uid: profileUID,
+      createNew: true,
+    });
+  };
+
   const deleteCapabilityFromProfile = (expertiseUid, title) => {
     const uid = String(expertiseUid || "").trim();
     if (!uid || !isCurrentUserProfile) return;
@@ -2287,6 +2363,78 @@ const ProfileScreen = ({ route, navigation }) => {
           } catch (error) {
             console.warn("[ProfileScreen] deleteNeedFromProfile failed:", error);
             Alert.alert("Error", "Could not delete this seeking post. Please try again.");
+          }
+        },
+      },
+    ]);
+  };
+
+  const deleteExperienceFromProfile = (experienceUid, title) => {
+    const uid = String(experienceUid || "").trim();
+    if (!uid || !isCurrentUserProfile) return;
+    const label = sanitizeText(title) || "this experience";
+    Alert.alert("Delete Experience", `Remove ${label} from your profile?`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            const payload = new FormData();
+            payload.append("delete_experiences", JSON.stringify([uid]));
+            const response = await fetch(`${ProfileScreenAPI}?profile_uid=${encodeURIComponent(String(profileUID || "").trim())}`, {
+              method: "PUT",
+              body: payload,
+              headers: { Accept: "application/json" },
+            });
+            if (!response.ok) {
+              throw new Error(`Delete failed (${response.status})`);
+            }
+            setUser((prev) => {
+              if (!prev) return prev;
+              const nextExperience = (prev.experience || []).filter((exp) => String(exp.profile_experience_uid || "").trim() !== uid);
+              return { ...prev, experience: nextExperience };
+            });
+            fetchUserData(profileUID);
+          } catch (error) {
+            console.warn("[ProfileScreen] deleteExperienceFromProfile failed:", error);
+            Alert.alert("Error", "Could not delete this experience. Please try again.");
+          }
+        },
+      },
+    ]);
+  };
+
+  const deleteEducationFromProfile = (educationUid, title) => {
+    const uid = String(educationUid || "").trim();
+    if (!uid || !isCurrentUserProfile) return;
+    const label = sanitizeText(title) || "this education";
+    Alert.alert("Delete Education", `Remove ${label} from your profile?`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            const payload = new FormData();
+            payload.append("delete_educations", JSON.stringify([uid]));
+            const response = await fetch(`${ProfileScreenAPI}?profile_uid=${encodeURIComponent(String(profileUID || "").trim())}`, {
+              method: "PUT",
+              body: payload,
+              headers: { Accept: "application/json" },
+            });
+            if (!response.ok) {
+              throw new Error(`Delete failed (${response.status})`);
+            }
+            setUser((prev) => {
+              if (!prev) return prev;
+              const nextEducation = (prev.education || []).filter((edu) => String(edu.profile_education_uid || "").trim() !== uid);
+              return { ...prev, education: nextEducation };
+            });
+            fetchUserData(profileUID);
+          } catch (error) {
+            console.warn("[ProfileScreen] deleteEducationFromProfile failed:", error);
+            Alert.alert("Error", "Could not delete this education. Please try again.");
           }
         },
       },
@@ -2628,7 +2776,7 @@ const ProfileScreen = ({ route, navigation }) => {
             activeTab={profileTab}
             onTabChange={setProfileTab}
             onEditProfile={isCurrentUserProfile ? () => openEditProfile() : undefined}
-            onEditSection={isCurrentUserProfile ? openEditProfile : undefined}
+            onEditSection={isCurrentUserProfile ? handleOverviewEditSection : undefined}
             stats={overviewStats}
             onLinksPress={isGuestViewer ? undefined : () => navigation.navigate("Connect")}
             onEventsPress={isGuestViewer ? undefined : () => navigation.navigate("Events")}
@@ -3414,55 +3562,6 @@ const ProfileScreen = ({ route, navigation }) => {
             </ExperienceOverviewCard>
           )}
 
-          {/* Social Media — Overview card; links stay tappable */}
-          {profileTab === "experience" &&
-            user.socialLinksIsPublic &&
-            (() => {
-              const socialItems = normalizeSocialLinks(user);
-              if (socialItems.length === 0 && !isCurrentUserProfile) return null;
-              return (
-                <ExperienceOverviewCard
-                  title='Social Media'
-                  icon='share-social'
-                  iconColor={SL.blue}
-                  iconBg={SL.blueSoft}
-                  expanded={showSocial}
-                  onToggle={() => setShowSocial(!showSocial)}
-                  onAdd={isCurrentUserProfile ? () => openEditProfile("social") : undefined}
-                  addLabel='Edit Social Media'
-                  darkMode={darkMode}
-                >
-                  {socialItems.length > 0 ? (
-                    <View style={styles.expOverviewStack}>
-                      {socialItems.map(({ platform, title, icon, url }) => {
-                        const displayText = String(title || "").trim() || formatSocialUrlLabel(url);
-                        return (
-                          <TouchableOpacity
-                            key={`${platform}-${title}-${url}`}
-                            onPress={() => Linking.openURL(url)}
-                            style={styles.expOverviewSocialRow}
-                            activeOpacity={0.7}
-                            accessibilityRole='link'
-                            accessibilityLabel={displayText}
-                          >
-                            <Ionicons name={icon} size={18} color={SL.blue} />
-                            <Text style={[styles.expOverviewSocialTitle, darkMode && styles.expOverviewTitleDark]} numberOfLines={2}>
-                              {displayText}
-                            </Text>
-                            <Ionicons name='open-outline' size={14} color={darkMode ? "#aaaaaa" : SL.textMuted} />
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-                  ) : (
-                    <Text style={[styles.expOverviewEmpty, darkMode && styles.expOverviewEmptyDark]}>
-                      {isCurrentUserProfile ? "Add social links in Edit Profile." : "No social links yet."}
-                    </Text>
-                  )}
-                </ExperienceOverviewCard>
-              );
-            })()}
-
           {/* Experience — Overview card, with job photos */}
           {profileTab === "experience" && user.experienceIsPublic && (
             <ExperienceOverviewCard
@@ -3472,17 +3571,24 @@ const ProfileScreen = ({ route, navigation }) => {
               iconBg={SL.greenSoft}
               expanded={showExperience}
               onToggle={() => setShowExperience(!showExperience)}
-              onAdd={isCurrentUserProfile ? () => openEditProfile("experience") : undefined}
-              addLabel='Edit Experience'
+              onAdd={isCurrentUserProfile ? openNewEditExperience : undefined}
+              addLabel='Add Experience'
               darkMode={darkMode}
             >
               {user.experience && user.experience.filter((exp) => exp.isPublic).length > 0 ? (
                 user.experience
                   .filter((exp) => exp.isPublic)
                   .map((exp, index) => {
+                    const experienceUid = String(exp.profile_experience_uid || "").trim();
                     const expImageUri = resolveProfileItemImageUri(exp.profile_experience_image, profileUID);
+                    const cardShellStyle = [
+                      styles.capabilityItemCard,
+                      darkMode && styles.capabilityItemCardDark,
+                      !darkMode && capabilityCardSurface ? { backgroundColor: capabilityCardSurface } : null,
+                      index > 0 && styles.capabilityItemCardSpacing,
+                    ];
                     return (
-                      <View key={index} style={index > 0 ? [styles.expOverviewItemDivider, darkMode && styles.expOverviewItemDividerDark] : null}>
+                      <View key={experienceUid || index} style={cardShellStyle}>
                         <View style={styles.expOverviewItemHead}>
                           <ProfileSectionItemImage section='experience' imageUri={expImageUri} imageIsPublic={exp.profile_experience_image_is_public} size={56} darkMode={darkMode} />
                           <View style={{ flex: 1, minWidth: 0 }}>
@@ -3498,13 +3604,34 @@ const ProfileScreen = ({ route, navigation }) => {
                             {(exp.startDate || "") + (exp.startDate && exp.endDate ? " - " : "") + (exp.endDate || "")}
                           </Text>
                         ) : null}
+                        {isCurrentUserProfile && experienceUid ? (
+                          <View style={[styles.offeringOwnerActions, darkMode && styles.offeringOwnerActionsDark]}>
+                            <View style={styles.offeringOwnerActionsSpacer} />
+                            <TouchableOpacity
+                              onPress={() => openEditExperience(experienceUid)}
+                              style={[styles.offeringOwnerActionButton, styles.offeringOwnerEditButton, darkMode && styles.offeringOwnerEditButtonDark]}
+                              activeOpacity={0.8}
+                              accessibilityRole='button'
+                              accessibilityLabel='Edit experience'
+                            >
+                              <ProfileItemEditIcon size={18} tintColor={darkMode ? "#f0c0c0" : "#9e4545"} />
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              onPress={() => deleteExperienceFromProfile(experienceUid, exp.title || exp.company)}
+                              style={[styles.offeringOwnerActionButton, styles.offeringOwnerDeleteButton, darkMode && styles.offeringOwnerDeleteButtonDark]}
+                              activeOpacity={0.8}
+                              accessibilityRole='button'
+                              accessibilityLabel='Delete experience'
+                            >
+                              <Ionicons name='trash-outline' size={16} color={darkMode ? "#f87171" : "#dc2626"} />
+                            </TouchableOpacity>
+                          </View>
+                        ) : null}
                       </View>
                     );
                   })
               ) : (
-                <Text style={[styles.expOverviewEmpty, darkMode && styles.expOverviewEmptyDark]}>
-                  {isCurrentUserProfile ? "Add experience in Edit Profile." : "No experience yet."}
-                </Text>
+                <ProfileSectionEmpty darkMode={darkMode}>{isCurrentUserProfile ? "Add experience with +." : "No experience yet."}</ProfileSectionEmpty>
               )}
             </ExperienceOverviewCard>
           )}
@@ -3518,17 +3645,24 @@ const ProfileScreen = ({ route, navigation }) => {
               iconBg={SL.orangeSoft}
               expanded={showEducation}
               onToggle={() => setShowEducation(!showEducation)}
-              onAdd={isCurrentUserProfile ? () => openEditProfile("education") : undefined}
-              addLabel='Edit Education'
+              onAdd={isCurrentUserProfile ? openNewEditEducation : undefined}
+              addLabel='Add Education'
               darkMode={darkMode}
             >
               {user.education && user.education.filter((edu) => edu.isPublic).length > 0 ? (
                 user.education
                   .filter((edu) => edu.isPublic)
                   .map((edu, index) => {
+                    const educationUid = String(edu.profile_education_uid || "").trim();
                     const eduImageUri = resolveProfileItemImageUri(edu.profile_education_image, profileUID);
+                    const cardShellStyle = [
+                      styles.capabilityItemCard,
+                      darkMode && styles.capabilityItemCardDark,
+                      !darkMode && capabilityCardSurface ? { backgroundColor: capabilityCardSurface } : null,
+                      index > 0 && styles.capabilityItemCardSpacing,
+                    ];
                     return (
-                      <View key={index} style={index > 0 ? [styles.expOverviewItemDivider, darkMode && styles.expOverviewItemDividerDark] : null}>
+                      <View key={educationUid || index} style={cardShellStyle}>
                         <View style={styles.expOverviewItemHead}>
                           <ProfileSectionItemImage section='education' imageUri={eduImageUri} imageIsPublic={edu.profile_education_image_is_public} size={56} darkMode={darkMode} />
                           <View style={{ flex: 1, minWidth: 0 }}>
@@ -3541,13 +3675,34 @@ const ProfileScreen = ({ route, navigation }) => {
                             {(edu.startDate || "") + (edu.startDate && edu.endDate ? "  to  " : "") + (edu.endDate || "")}
                           </Text>
                         ) : null}
+                        {isCurrentUserProfile && educationUid ? (
+                          <View style={[styles.offeringOwnerActions, darkMode && styles.offeringOwnerActionsDark]}>
+                            <View style={styles.offeringOwnerActionsSpacer} />
+                            <TouchableOpacity
+                              onPress={() => openEditEducation(educationUid)}
+                              style={[styles.offeringOwnerActionButton, styles.offeringOwnerEditButton, darkMode && styles.offeringOwnerEditButtonDark]}
+                              activeOpacity={0.8}
+                              accessibilityRole='button'
+                              accessibilityLabel='Edit education'
+                            >
+                              <ProfileItemEditIcon size={18} tintColor={darkMode ? "#f0c0c0" : "#9e4545"} />
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              onPress={() => deleteEducationFromProfile(educationUid, edu.degree || edu.school)}
+                              style={[styles.offeringOwnerActionButton, styles.offeringOwnerDeleteButton, darkMode && styles.offeringOwnerDeleteButtonDark]}
+                              activeOpacity={0.8}
+                              accessibilityRole='button'
+                              accessibilityLabel='Delete education'
+                            >
+                              <Ionicons name='trash-outline' size={16} color={darkMode ? "#f87171" : "#dc2626"} />
+                            </TouchableOpacity>
+                          </View>
+                        ) : null}
                       </View>
                     );
                   })
               ) : (
-                <Text style={[styles.expOverviewEmpty, darkMode && styles.expOverviewEmptyDark]}>
-                  {isCurrentUserProfile ? "Add education in Edit Profile." : "No education yet."}
-                </Text>
+                <ProfileSectionEmpty darkMode={darkMode}>{isCurrentUserProfile ? "Add education with +." : "No education yet."}</ProfileSectionEmpty>
               )}
             </ExperienceOverviewCard>
           )}
@@ -3570,119 +3725,73 @@ const ProfileScreen = ({ route, navigation }) => {
                 const hosted = splitProfileEventsCurrentAndPast(profileEventsCreated);
                 const registered = splitProfileEventsCurrentAndPast(profileEventsRegistered);
 
-                const renderHostedCard = (event, index, keyPrefix, isPast = false) => {
+                const renderEventCard = (event, index, keyPrefix, { isPast = false, variant = "hosted" } = {}) => {
                   const when = formatDateTimeCompactForDisplay(event.event_start);
                   const end = event.event_end ? formatDateTimeCompactForDisplay(event.event_end) : "";
+                  const whenLine = when ? `${when}${end ? ` – ${end}` : ""}` : "";
+                  const status = event.event_my_status === "waitlisted" ? "Waitlisted" : "Registered";
+                  const hostName = [event.host_first_name, event.host_last_name].filter(Boolean).join(" ");
+                  const statusLine = variant === "registered" ? `${status}${hostName ? ` · Hosted by ${hostName}` : ""}` : "";
                   const muted = isPast ? (darkMode ? "#888" : "#8a8a8a") : null;
+                  const placeholderIcon = variant === "registered" ? "ticket-outline" : "calendar-outline";
+                  const cardShellStyle = [
+                    styles.capabilityItemCard,
+                    darkMode && styles.capabilityItemCardDark,
+                    !darkMode && !isPast && capabilityCardSurface ? { backgroundColor: capabilityCardSurface } : null,
+                    index > 0 && styles.capabilityItemCardSpacing,
+                    isPast && styles.pastEventCard,
+                    isPast && darkMode && styles.darkPastEventCard,
+                    isPast && styles.expOverviewFlaggedItem,
+                  ];
                   return (
                     <TouchableOpacity
                       key={event.event_uid || `${keyPrefix}-${index}`}
-                      style={[
-                        index > 0 && styles.expOverviewItemDivider,
-                        index > 0 && darkMode && styles.expOverviewItemDividerDark,
-                        isPast && styles.pastEventCard,
-                        isPast && darkMode && styles.darkPastEventCard,
-                        isPast && styles.expOverviewFlaggedItem,
-                      ]}
+                      style={cardShellStyle}
                       activeOpacity={0.7}
                       onPress={() => navigation.navigate("EventDetail", { event_uid: event.event_uid, event })}
                       accessibilityRole='button'
                       accessibilityLabel={event.event_title || "Event"}
                     >
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                      <View style={styles.expOverviewItemHead}>
                         {event.event_image ? (
-                          <Image source={{ uri: event.event_image }} style={[{ width: 56, height: 56, borderRadius: 8 }, isPast && styles.pastEventThumb]} />
+                          <Image source={{ uri: event.event_image }} style={[styles.eventThumb, isPast && styles.pastEventThumb]} />
                         ) : (
-                          <View
-                            style={{
-                              width: 56,
-                              height: 56,
-                              borderRadius: 8,
-                              alignItems: "center",
-                              justifyContent: "center",
-                              backgroundColor: darkMode ? "#333" : "#f2f2f2",
-                            }}
-                          >
-                            <Ionicons name='calendar-outline' size={24} color={muted || EVENT_ACCENT} />
+                          <View style={[styles.eventThumbPlaceholder, darkMode && styles.eventThumbPlaceholderDark]}>
+                            <Ionicons name={placeholderIcon} size={24} color={muted || EVENT_ACCENT} />
                           </View>
                         )}
-                        <View style={{ flex: 1 }}>
-                          <Text style={[styles.inputText, darkMode && styles.darkInputText, { fontWeight: "600" }, muted && { color: muted }]} numberOfLines={2}>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text style={[styles.expOverviewStrong, darkMode && styles.expOverviewStrongDark, muted && { color: muted }]} numberOfLines={2}>
                             {sanitizeText(event.event_title) || "Untitled event"}
                           </Text>
-                          {when ? (
-                            <Text style={[styles.seekingMetaText, darkMode && styles.darkSeekingMetaText, muted && { color: muted }]} numberOfLines={1}>
-                              {when}
-                              {end ? ` – ${end}` : ""}
-                            </Text>
-                          ) : null}
-                          {event.event_location ? (
-                            <Text style={[styles.seekingMetaText, darkMode && styles.darkSeekingMetaText, muted && { color: muted }]} numberOfLines={1}>
+                          {event.event_location && variant === "hosted" ? (
+                            <Text style={[styles.expOverviewBodyText, darkMode && styles.expOverviewBodyTextDark, { marginTop: 4 }, muted && { color: muted }]} numberOfLines={1}>
                               {sanitizeText(event.event_location)}
                             </Text>
                           ) : null}
-                        </View>
-                        <Ionicons name='chevron-forward' size={18} color={muted || (darkMode ? "#888" : "#999")} />
-                      </View>
-                    </TouchableOpacity>
-                  );
-                };
-
-                const renderRegisteredCard = (event, index, keyPrefix, isPast = false) => {
-                  const when = formatDateTimeCompactForDisplay(event.event_start);
-                  const end = event.event_end ? formatDateTimeCompactForDisplay(event.event_end) : "";
-                  const status = event.event_my_status === "waitlisted" ? "Waitlisted" : "Registered";
-                  const hostName = [event.host_first_name, event.host_last_name].filter(Boolean).join(" ");
-                  const muted = isPast ? (darkMode ? "#888" : "#8a8a8a") : null;
-                  return (
-                    <TouchableOpacity
-                      key={event.event_uid || `${keyPrefix}-${index}`}
-                      style={[
-                        index > 0 && styles.expOverviewItemDivider,
-                        index > 0 && darkMode && styles.expOverviewItemDividerDark,
-                        isPast && styles.pastEventCard,
-                        isPast && darkMode && styles.darkPastEventCard,
-                        isPast && styles.expOverviewFlaggedItem,
-                      ]}
-                      activeOpacity={0.7}
-                      onPress={() => navigation.navigate("EventDetail", { event_uid: event.event_uid, event })}
-                      accessibilityRole='button'
-                      accessibilityLabel={event.event_title || "Event"}
-                    >
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                        {event.event_image ? (
-                          <Image source={{ uri: event.event_image }} style={[{ width: 56, height: 56, borderRadius: 8 }, isPast && styles.pastEventThumb]} />
-                        ) : (
-                          <View
-                            style={{
-                              width: 56,
-                              height: 56,
-                              borderRadius: 8,
-                              alignItems: "center",
-                              justifyContent: "center",
-                              backgroundColor: darkMode ? "#333" : "#f2f2f2",
-                            }}
-                          >
-                            <Ionicons name='ticket-outline' size={24} color={muted || EVENT_ACCENT} />
-                          </View>
-                        )}
-                        <View style={{ flex: 1 }}>
-                          <Text style={[styles.inputText, darkMode && styles.darkInputText, { fontWeight: "600" }, muted && { color: muted }]} numberOfLines={2}>
-                            {sanitizeText(event.event_title) || "Untitled event"}
-                          </Text>
-                          {when ? (
-                            <Text style={[styles.seekingMetaText, darkMode && styles.darkSeekingMetaText, muted && { color: muted }]} numberOfLines={1}>
-                              {when}
-                              {end ? ` – ${end}` : ""}
+                          {statusLine ? (
+                            <Text style={[styles.expOverviewBodyText, darkMode && styles.expOverviewBodyTextDark, { marginTop: 4 }, muted && { color: muted }]} numberOfLines={1}>
+                              {statusLine}
                             </Text>
                           ) : null}
-                          <Text style={[styles.seekingMetaText, darkMode && styles.darkSeekingMetaText, muted && { color: muted }]} numberOfLines={1}>
-                            {status}
-                            {hostName ? ` · Hosted by ${hostName}` : ""}
-                          </Text>
                         </View>
                         <Ionicons name='chevron-forward' size={18} color={muted || (darkMode ? "#888" : "#999")} />
                       </View>
+                      {whenLine ? (
+                        <View
+                          style={[
+                            styles.eventMetaPill,
+                            darkMode && styles.eventMetaPillDark,
+                            !darkMode && capabilitySoftSurface ? { backgroundColor: capabilitySoftSurface } : null,
+                            profileLineColor ? { borderColor: profileLineColor } : null,
+                          ]}
+                        >
+                          <Ionicons name='time-outline' size={14} color={muted || EVENT_ACCENT} />
+                          <Text style={[styles.expOverviewMeta, darkMode && styles.expOverviewMetaDark, muted && { color: muted }]} numberOfLines={1}>
+                            {whenLine}
+                          </Text>
+                        </View>
+                      ) : null}
                     </TouchableOpacity>
                   );
                 };
@@ -3702,7 +3811,9 @@ const ProfileScreen = ({ route, navigation }) => {
                       addLabel='Edit Events'
                       darkMode={darkMode}
                     >
-                      {hosted.current.length > 0 ? hosted.current.map((event, index) => renderHostedCard(event, index, "created")) : emptyText("No upcoming hosted events")}
+                      {hosted.current.length > 0
+                        ? hosted.current.map((event, index) => renderEventCard(event, index, "created", { variant: "hosted" }))
+                        : emptyText(isCurrentUserProfile ? "Add events in Edit Profile." : "No upcoming hosted events")}
                     </ExperienceOverviewCard>
 
                     {isCurrentUserProfile ? (
@@ -3718,7 +3829,7 @@ const ProfileScreen = ({ route, navigation }) => {
                         darkMode={darkMode}
                       >
                         {registered.current.length > 0
-                          ? registered.current.map((event, index) => renderRegisteredCard(event, index, "registered"))
+                          ? registered.current.map((event, index) => renderEventCard(event, index, "registered", { variant: "registered" }))
                           : emptyText("No upcoming registered events")}
                       </ExperienceOverviewCard>
                     ) : null}
@@ -3734,7 +3845,9 @@ const ProfileScreen = ({ route, navigation }) => {
                       addLabel='Edit Events'
                       darkMode={darkMode}
                     >
-                      {hosted.past.length > 0 ? hosted.past.map((event, index) => renderHostedCard(event, index, "created-past", true)) : emptyText("No past hosted events")}
+                      {hosted.past.length > 0
+                        ? hosted.past.map((event, index) => renderEventCard(event, index, "created-past", { isPast: true, variant: "hosted" }))
+                        : emptyText("No past hosted events")}
                     </ExperienceOverviewCard>
 
                     {isCurrentUserProfile ? (
@@ -3750,7 +3863,7 @@ const ProfileScreen = ({ route, navigation }) => {
                         darkMode={darkMode}
                       >
                         {registered.past.length > 0
-                          ? registered.past.map((event, index) => renderRegisteredCard(event, index, "registered-past", true))
+                          ? registered.past.map((event, index) => renderEventCard(event, index, "registered-past", { isPast: true, variant: "registered" }))
                           : emptyText("No past registrations")}
                       </ExperienceOverviewCard>
                     ) : null}
@@ -3785,40 +3898,49 @@ const ProfileScreen = ({ route, navigation }) => {
                     businessesToShow.map((business, index) => {
                       const businessModeratedBlocked = isCurrentUserProfile && isBusinessModeratedBlocked(business);
                       const businessTakenDown = getBusinessModeratedState(business) === MODERATED_TAKEN_DOWN;
+                      const businessUid = business.business_uid || business.profile_business_uid;
+                      const cardShellStyle = [
+                        styles.capabilityItemCard,
+                        darkMode && styles.capabilityItemCardDark,
+                        !darkMode && capabilityCardSurface ? { backgroundColor: capabilityCardSurface } : null,
+                        index > 0 && styles.capabilityItemCardSpacing,
+                        businessTakenDown && (darkMode ? styles.darkTakenDownOfferingCard : styles.takenDownOfferingCard),
+                        businessTakenDown && styles.expOverviewFlaggedItem,
+                      ];
                       return (
-                        <View
-                          key={`biz-${business.profile_business_uid || business.business_uid || "unknown"}-${index}`}
-                          style={[
-                            index > 0 && styles.expOverviewItemDivider,
-                            index > 0 && darkMode && styles.expOverviewItemDividerDark,
-                            businessTakenDown && (darkMode ? styles.darkTakenDownOfferingCard : styles.takenDownOfferingCard),
-                            businessTakenDown && styles.expOverviewFlaggedItem,
-                          ]}
-                        >
+                        <View key={`biz-${business.profile_business_uid || business.business_uid || "unknown"}-${index}`} style={cardShellStyle}>
                           {businessModeratedBlocked ? <BusinessModerationBanner item={business} darkMode={darkMode} /> : null}
                           <TouchableOpacity
                             onPress={() => {
-                              const uid = business.business_uid || business.profile_business_uid;
-                              if (uid) {
-                                navigation.navigate("BusinessProfile", { business_uid: uid });
+                              if (businessUid) {
+                                navigation.navigate("BusinessProfile", { business_uid: businessUid });
                               }
                             }}
                             activeOpacity={0.7}
+                            accessibilityRole='button'
+                            accessibilityLabel={`Open ${sanitizeText(business.business_name) || "business"} profile`}
                           >
-                            <MiniCard business={mapBusinessToMiniCard(business)} />
+                            <MiniCard business={mapBusinessToMiniCard(business)} embedded avatarSize={56} />
                           </TouchableOpacity>
                           {business.role ? (
-                            <View style={styles.roleContainer}>
-                              <Text style={[styles.roleText, darkMode && styles.darkRoleText]}>Role: {sanitizeText(business.role)}</Text>
+                            <View
+                              style={[
+                                styles.businessRolePill,
+                                darkMode && styles.businessRolePillDark,
+                                !darkMode && capabilitySoftSurface ? { backgroundColor: capabilitySoftSurface } : null,
+                                profileLineColor ? { borderColor: profileLineColor } : null,
+                              ]}
+                            >
+                              <Text style={[styles.expOverviewMeta, darkMode && styles.expOverviewMetaDark]}>Role: {sanitizeText(business.role)}</Text>
                             </View>
                           ) : null}
-                          {routeProfileUID && !isCurrentUserProfile && (business.business_uid || business.profile_business_uid) ? (
+                          {routeProfileUID && !isCurrentUserProfile && businessUid ? (
                             <TouchableOpacity
-                              style={[styles.contextChatButton, darkMode && styles.darkContextChatButton, { marginTop: 8 }]}
+                              style={[styles.contextChatButton, darkMode && styles.darkContextChatButton, { marginTop: 10 }]}
                               activeOpacity={0.8}
                               onPress={() =>
                                 navigation.navigate("Chat", {
-                                  other_uid: business.business_uid || business.profile_business_uid,
+                                  other_uid: businessUid,
                                   other_name: business.business_name || "Business",
                                   other_image: business.business_profile_img || null,
                                   reply_context: {
@@ -4069,30 +4191,64 @@ const ProfileScreen = ({ route, navigation }) => {
                 darkMode={darkMode}
               >
                 {user.ratings && user.ratings.length > 0 ? (
-                  user.ratings.map((review, index) => (
-                    <TouchableOpacity
-                      key={review.rating_uid || index}
-                      style={[index > 0 && styles.expOverviewItemDivider, index > 0 && darkMode && styles.expOverviewItemDividerDark]}
-                      onPress={() => navigation.navigate("BusinessProfile", { business_uid: review.rating_business_id })}
-                      activeOpacity={0.7}
-                    >
-                      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                        <Text style={[styles.inputText, darkMode && styles.darkInputText, { fontWeight: "bold" }]}>{review.business_name || review.rating_business_id}</Text>
-                        <Text style={[styles.inputText, darkMode && styles.darkInputText, { color: "#999", fontSize: 12 }]}>{review.rating_receipt_date}</Text>
-                      </View>
-                      {review.business_phone_number ? <Text style={[styles.inputText, darkMode && styles.darkInputText]}>{review.business_phone_number}</Text> : null}
-                      {review.business_city || review.business_state ? (
-                        <Text style={[styles.inputText, darkMode && styles.darkInputText]}>{[review.business_city, review.business_state].filter(Boolean).join(", ")}</Text>
-                      ) : null}
-                      <Text style={[styles.inputText, darkMode && styles.darkInputText]}>
-                        {"⭐".repeat(review.rating_star)} {review.rating_star}/5
-                      </Text>
-                      {review.rating_description ? <Text style={[styles.inputText, darkMode && styles.darkInputText]}>{review.rating_description}</Text> : null}
-                      <ReviewImageStrip review={review} darkMode={darkMode} />
-                    </TouchableOpacity>
-                  ))
+                  user.ratings.map((review, index) => {
+                    const starCount = Math.max(0, Math.min(5, Number(review.rating_star) || 0));
+                    const locationLine = [review.business_city, review.business_state].filter(Boolean).join(", ");
+                    const cardShellStyle = [
+                      styles.capabilityItemCard,
+                      darkMode && styles.capabilityItemCardDark,
+                      !darkMode && capabilityCardSurface ? { backgroundColor: capabilityCardSurface } : null,
+                      index > 0 && styles.capabilityItemCardSpacing,
+                    ];
+                    return (
+                      <TouchableOpacity
+                        key={review.rating_uid || index}
+                        style={cardShellStyle}
+                        onPress={() => navigation.navigate("BusinessProfile", { business_uid: review.rating_business_id })}
+                        activeOpacity={0.7}
+                        accessibilityRole='button'
+                        accessibilityLabel={`Open review for ${review.business_name || "business"}`}
+                      >
+                        <View style={styles.reviewCardHeader}>
+                          <Text style={[styles.expOverviewStrong, darkMode && styles.expOverviewStrongDark, { flex: 1, marginBottom: 0 }]} numberOfLines={2}>
+                            {review.business_name || review.rating_business_id}
+                          </Text>
+                          {review.rating_receipt_date ? (
+                            <Text style={[styles.expOverviewMeta, darkMode && styles.expOverviewMetaDark]}>{review.rating_receipt_date}</Text>
+                          ) : null}
+                        </View>
+                        {review.business_phone_number ? (
+                          <Text style={[styles.expOverviewBodyText, darkMode && styles.expOverviewBodyTextDark, { marginTop: 6 }]}>{review.business_phone_number}</Text>
+                        ) : null}
+                        {locationLine ? (
+                          <Text style={[styles.expOverviewMeta, darkMode && styles.expOverviewMetaDark, { marginTop: 4 }]}>{locationLine}</Text>
+                        ) : null}
+                        <View
+                          style={[
+                            styles.reviewRatingPill,
+                            darkMode && styles.reviewRatingPillDark,
+                            !darkMode && capabilitySoftSurface ? { backgroundColor: capabilitySoftSurface } : null,
+                            profileLineColor ? { borderColor: profileLineColor } : null,
+                          ]}
+                        >
+                          <View style={styles.reviewStarsRow}>
+                            {[1, 2, 3, 4, 5].map((n) => (
+                              <Ionicons key={n} name={n <= starCount ? "star" : "star-outline"} size={14} color='#FFCD3C' />
+                            ))}
+                          </View>
+                          <Text style={[styles.expOverviewMeta, darkMode && styles.expOverviewMetaDark]}>
+                            {starCount}/5
+                          </Text>
+                        </View>
+                        {review.rating_description ? (
+                          <Text style={[styles.expOverviewBodyText, darkMode && styles.expOverviewBodyTextDark, { marginTop: 8 }]}>{review.rating_description}</Text>
+                        ) : null}
+                        <ReviewImageStrip review={review} darkMode={darkMode} />
+                      </TouchableOpacity>
+                    );
+                  })
                 ) : (
-                  <ProfileSectionEmpty darkMode={darkMode}>No reviews yet</ProfileSectionEmpty>
+                  <ProfileSectionEmpty darkMode={darkMode}>{isCurrentUserProfile ? "Add reviews with +." : "No reviews yet."}</ProfileSectionEmpty>
                 )}
               </ExperienceOverviewCard>
             </>
@@ -4390,6 +4546,48 @@ const styles = StyleSheet.create({
   },
   darkRoleText: {
     color: "#999",
+  },
+  businessRolePill: {
+    marginTop: 10,
+    alignSelf: "flex-start",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: SL.cardBorder,
+    backgroundColor: SL.cardBg,
+  },
+  businessRolePillDark: {
+    backgroundColor: "#2d2d2d",
+    borderColor: "#404040",
+  },
+  reviewCardHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  reviewRatingPill: {
+    marginTop: 10,
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: SL.cardBorder,
+    backgroundColor: SL.cardBg,
+  },
+  reviewRatingPillDark: {
+    backgroundColor: "#2d2d2d",
+    borderColor: "#404040",
+  },
+  reviewStarsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
   },
   moneyBagIconContainer: {
     width: 20,
@@ -4888,6 +5086,41 @@ const styles = StyleSheet.create({
   },
   pastEventThumb: {
     opacity: 0.45,
+  },
+  eventThumb: {
+    width: 56,
+    height: 56,
+    borderRadius: 8,
+    backgroundColor: "#eee",
+  },
+  eventThumbPlaceholder: {
+    width: 56,
+    height: 56,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#eee",
+  },
+  eventThumbPlaceholderDark: {
+    backgroundColor: "#404040",
+  },
+  eventMetaPill: {
+    marginTop: 10,
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: SL.cardBorder,
+    backgroundColor: SL.cardBg,
+    maxWidth: "100%",
+  },
+  eventMetaPillDark: {
+    backgroundColor: "#2d2d2d",
+    borderColor: "#404040",
   },
   takenDownOfferingCard: {
     backgroundColor: "#FFF5F5",

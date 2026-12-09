@@ -327,34 +327,49 @@ export default function ProfileOverview({
             ) : (
               <Text style={styles.emptySplit}>{isCurrentUserProfile ? "Add a short bio in Edit Profile." : "No bio yet."}</Text>
             )}
-            {socialLinks.length > 0 ? (
+            {canEditSections || socialLinks.length > 0 ? (
               <View
                 style={[
                   styles.aboutSocialBlock,
-                  shortBio ? styles.aboutSocialBlockSpaced : null,
-                  shortBio && softLineColor ? { borderTopColor: softLineColor } : null,
+                  styles.aboutSocialBlockSpaced,
+                  softLineColor ? { borderTopColor: softLineColor } : null,
                 ]}
               >
-                {socialLinks.map((link) => {
-                  const title = String(link.title || link.label || "").trim();
-                  // Title preferred; fall back to URL text only when title is empty.
-                  const displayText = title || formatSocialUrlLabel(link.url);
-                  return (
-                    <TouchableOpacity
-                      key={`${link.platform}-${title}-${link.url}`}
-                      style={styles.aboutSocialRow}
-                      onPress={() => openSocialUrl(link.url)}
-                      accessibilityRole='link'
-                      accessibilityLabel={displayText}
-                    >
-                      <Ionicons name={link.icon} size={18} color={SL.blue} />
-                      <Text style={[styles.aboutSocialTitle, { flex: 1 }]} numberOfLines={2}>
-                        {displayText}
-                      </Text>
-                      <Ionicons name='open-outline' size={14} color={SL.textMuted} />
-                    </TouchableOpacity>
-                  );
-                })}
+                <View style={styles.aboutSocialHeader}>
+                  <View style={[styles.splitIconWrap, { backgroundColor: SL.blueSoft }]}>
+                    <Ionicons name='share-social' size={16} color={SL.blue} />
+                  </View>
+                  <SectionTitle
+                    title='Social Media'
+                    titleStyle={styles.cardTitle}
+                    onAdd={canEditSections ? () => onEditSection("social") : undefined}
+                    addLabel='Edit Social Media'
+                  />
+                </View>
+                {socialLinks.length > 0 ? (
+                  socialLinks.map((link) => {
+                    const title = String(link.title || link.label || "").trim();
+                    // Title preferred; fall back to URL text only when title is empty.
+                    const displayText = title || formatSocialUrlLabel(link.url);
+                    return (
+                      <TouchableOpacity
+                        key={`${link.platform}-${title}-${link.url}`}
+                        style={styles.aboutSocialRow}
+                        onPress={() => openSocialUrl(link.url)}
+                        accessibilityRole='link'
+                        accessibilityLabel={displayText}
+                      >
+                        <Ionicons name={link.icon} size={18} color={SL.blue} />
+                        <Text style={[styles.aboutSocialTitle, { flex: 1 }]} numberOfLines={2}>
+                          {displayText}
+                        </Text>
+                        <Ionicons name='open-outline' size={14} color={SL.textMuted} />
+                      </TouchableOpacity>
+                    );
+                  })
+                ) : (
+                  <Text style={styles.emptySplit}>{isCurrentUserProfile ? "Add social links in Edit Profile." : "No social links yet."}</Text>
+                )}
               </View>
             ) : null}
           </View>
@@ -605,6 +620,12 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     borderTopWidth: 4,
     borderTopColor: SL.cardBorder,
+  },
+  aboutSocialHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 2,
   },
   aboutSocialRow: {
     flexDirection: "row",

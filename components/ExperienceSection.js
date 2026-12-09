@@ -42,6 +42,9 @@ const ExperienceSection = ({
   scrollToImportBatch = null,
   profileUid = "",
   darkMode = false,
+  hideSectionHeader = false,
+  singleItemMode = false,
+  disableDelete = false,
 }) => {
   // Stores each rendered card's ref by index so parent can scroll to the new one.
   const cardRefs = useRef({});
@@ -235,40 +238,40 @@ const ExperienceSection = ({
 
   return (
     <View style={styles.sectionContainer}>
-      {/* Header Section */}
-      <View style={styles.header}>
-        <View style={styles.labelRow}>
-          <Text style={styles.label}>Experience</Text>
-          <TouchableOpacity onPress={addExperience} style={styles.addButton} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole='button' accessibilityLabel='Add experience'>
-            <Text style={styles.addText}>+</Text>
-          </TouchableOpacity>
-        </View>
+      {!hideSectionHeader ? (
+        <View style={styles.header}>
+          <View style={styles.labelRow}>
+            <Text style={styles.label}>Experience</Text>
+            {!singleItemMode ? (
+              <TouchableOpacity onPress={addExperience} style={styles.addButton} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole='button' accessibilityLabel='Add experience'>
+                <Text style={styles.addText}>+</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
 
-        {/* Who can see this section */}
-        <View style={styles.toggleContainer}>
-          <ConnectionVisibilityPicker value={visibilityLevel} onChange={onVisibilityChange} darkMode={darkMode} simple />
+          <View style={styles.toggleContainer}>
+            <ConnectionVisibilityPicker value={visibilityLevel} onChange={onVisibilityChange} darkMode={darkMode} simple />
+          </View>
         </View>
-      </View>
+      ) : null}
 
-      {/* Experience List */}
       {experience.map((item, index) => (
         <View
-          key={index}
+          key={item.profile_experience_uid || index}
           ref={(ref) => {
-            // Capture each card ref for new-card scroll targeting.
             if (ref) cardRefs.current[index] = ref;
           }}
           style={[styles.experienceCard, index > 0 && styles.cardSpacing]}
         >
-          {/* That ref stores the rendered card’s native view reference so parent scroll logic can target it. */}
-          {/* Specifically:
-          When + adds a new card, we need that exact card’s ref.
-          Parent uses the ref in measureLayout to find where it is.
-          Then parent scrolls to center it if needed.
-          Without this ref, we can’t reliably scroll to the newly added card. */}
           <View style={styles.expHeaderRow}>
             <View style={styles.labelRow}>
-              <Text style={styles.label}>Experience #{index + 1}</Text>
+              <Text style={styles.label}>
+                {singleItemMode
+                  ? String(item.profile_experience_uid || "").trim()
+                    ? "Edit Experience"
+                    : "Add New Experience"
+                  : `Experience #${index + 1}`}
+              </Text>
               {item._importStatus ? (
                 <View
                   style={{
@@ -284,10 +287,12 @@ const ExperienceSection = ({
                   </Text>
                 </View>
               ) : null}
-              <TouchableOpacity onPress={() => deleteExperience(index)}>
-                <Image source={require("../assets/delete.png")} style={styles.deleteIcon} />
-              </TouchableOpacity>
-              {experience.length > 1 ? (
+              {!disableDelete ? (
+                <TouchableOpacity onPress={() => deleteExperience(index)}>
+                  <Image source={require("../assets/delete.png")} style={styles.deleteIcon} />
+                </TouchableOpacity>
+              ) : null}
+              {!singleItemMode && experience.length > 1 ? (
                 <ReorderArrows index={index} count={experience.length} onMove={moveExperience} darkMode={darkMode} />
               ) : null}
             </View>

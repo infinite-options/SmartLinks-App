@@ -68,6 +68,10 @@ import EditProfileScreen from "./screens/EditProfileScreen";
 import EditCapabilityScreen from "./screens/EditCapabilityScreen";
 import EditNeedScreen from "./screens/EditNeedScreen";
 import EditGiftRegistryScreen from "./screens/EditGiftRegistryScreen";
+import EditExperienceScreen from "./screens/EditExperienceScreen";
+import EditEducationScreen from "./screens/EditEducationScreen";
+import EditAboutScreen from "./screens/EditAboutScreen";
+import EditExtrasScreen from "./screens/EditExtrasScreen";
 import SettingsScreen from "./screens/SettingsScreen";
 import AccountScreen from "./screens/AccountScreen";
 import SearchScreen from "./screens/SearchScreen";
@@ -1436,6 +1440,10 @@ export default function App() {
     EditCapability: "edit-capability",
     EditNeed: "edit-need",
     EditGiftRegistry: "edit-gift-registry",
+    EditExperience: "edit-experience",
+    EditEducation: "edit-education",
+    EditAbout: "edit-about",
+    EditExtras: "edit-extras",
     VerifyPhone: "verify-phone",
     ShoppingCart: "cart",
     EveryCircleMap: "map",
@@ -1752,6 +1760,10 @@ export default function App() {
                     <Stack.Screen name='EditCapability' component={EditCapabilityScreen} options={{ headerShown: false }} />
                     <Stack.Screen name='EditNeed' component={EditNeedScreen} options={{ headerShown: false }} />
                     <Stack.Screen name='EditGiftRegistry' component={EditGiftRegistryScreen} options={{ headerShown: false }} />
+                    <Stack.Screen name='EditExperience' component={EditExperienceScreen} options={{ headerShown: false }} />
+                    <Stack.Screen name='EditEducation' component={EditEducationScreen} options={{ headerShown: false }} />
+                    <Stack.Screen name='EditAbout' component={EditAboutScreen} options={{ headerShown: false }} />
+                    <Stack.Screen name='EditExtras' component={EditExtrasScreen} options={{ headerShown: false }} />
                     <Stack.Screen name='Settings' component={SettingsScreen} />
                     <Stack.Screen name='Account' component={AccountScreen} />
                     <Stack.Screen name='Connect' component={ConnectScreen} />

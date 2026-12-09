@@ -42,6 +42,9 @@ const EducationSection = ({
   scrollToImportBatch = null,
   profileUid = "",
   darkMode = false,
+  hideSectionHeader = false,
+  singleItemMode = false,
+  disableDelete = false,
 }) => {
   // Stores each rendered card's ref by index so parent can scroll to the new one.
   const cardRefs = useRef({});
@@ -225,30 +228,39 @@ const EducationSection = ({
 
   return (
     <View style={styles.sectionContainer}>
-      <View style={styles.headerRow}>
-        <View style={styles.labelRow}>
-          <Text style={styles.label}>Education</Text>
-          <TouchableOpacity onPress={addEducation} style={styles.addButton} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole='button' accessibilityLabel='Add education'>
-            <Text style={styles.addText}>+</Text>
-          </TouchableOpacity>
-        </View>
-        <View style={styles.toggleContainer}>
-          <ConnectionVisibilityPicker value={visibilityLevel} onChange={onVisibilityChange} darkMode={darkMode} simple />
+      {!hideSectionHeader ? (
+        <View style={styles.headerRow}>
+          <View style={styles.labelRow}>
+            <Text style={styles.label}>Education</Text>
+            {!singleItemMode ? (
+              <TouchableOpacity onPress={addEducation} style={styles.addButton} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole='button' accessibilityLabel='Add education'>
+                <Text style={styles.addText}>+</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
-      </View>
+          <View style={styles.toggleContainer}>
+            <ConnectionVisibilityPicker value={visibilityLevel} onChange={onVisibilityChange} darkMode={darkMode} simple />
+          </View>
+        </View>
+      ) : null}
 
       {education.map((item, index) => (
         <View
-          key={index}
+          key={item.profile_education_uid || index}
           ref={(ref) => {
-            // Capture each card ref for new-card scroll targeting.
             if (ref) cardRefs.current[index] = ref;
           }}
           style={[styles.card, index > 0 && styles.cardSpacing]}
         >
           <View style={styles.rowHeader}>
             <View style={styles.labelRow}>
-              <Text style={styles.label}>Education #{index + 1}</Text>
+              <Text style={styles.label}>
+                {singleItemMode
+                  ? String(item.profile_education_uid || "").trim()
+                    ? "Edit Education"
+                    : "Add New Education"
+                  : `Education #${index + 1}`}
+              </Text>
               {item._importStatus ? (
                 <View
                   style={{
@@ -264,10 +276,12 @@ const EducationSection = ({
                   </Text>
                 </View>
               ) : null}
-              <TouchableOpacity onPress={() => deleteEducation(index)}>
-                <Image source={require("../assets/delete.png")} style={styles.deleteIcon} />
-              </TouchableOpacity>
-              {education.length > 1 ? (
+              {!disableDelete ? (
+                <TouchableOpacity onPress={() => deleteEducation(index)}>
+                  <Image source={require("../assets/delete.png")} style={styles.deleteIcon} />
+                </TouchableOpacity>
+              ) : null}
+              {!singleItemMode && education.length > 1 ? (
                 <ReorderArrows index={index} count={education.length} onMove={moveEducation} darkMode={darkMode} />
               ) : null}
             </View>
