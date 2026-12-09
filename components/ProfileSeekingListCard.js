@@ -9,6 +9,7 @@ import { SEEKING_FORM_ACCENT, SEEKING_FORM_ACCENT_DARK } from "../utils/profileI
 import { resolveProfileItemImageUri } from "../utils/resolveProfileItemImageUri";
 import { pickSeekingListingCommerceFields } from "../utils/wishResubmission";
 import ConnectionVisibilityPicker from "./ConnectionVisibilityPicker";
+import { SL } from "../config/smartLinksTheme";
 
 function toSeekingPreview(item) {
   return {
@@ -35,7 +36,7 @@ function resolveDisplayUri(item, profileUid) {
   return resolveProfileItemImageUri(item?.profile_wish_image, profileUid);
 }
 
-/** Collapsed seeking row for Edit Profile — matches profile listing with edit/delete actions. */
+/** Collapsed seeking row — Edit Profile list, or Profile Needs card preview. */
 export default function ProfileSeekingListCard({
   item,
   profileUid = "",
@@ -45,39 +46,50 @@ export default function ProfileSeekingListCard({
   showActions = true,
   showModerationBanner = true,
   onVisibilityChange,
+  /** Match ProfileScreen Needs seeking card chrome. */
+  profileMatch = false,
 }) {
-  const title = String(item?.helpNeeds || "").trim() || "Untitled seeking post";
-  const description = String(item?.details || "").trim();
+  const title = String(item?.helpNeeds || item?.profile_wish_title || "").trim() || "Untitled seeking post";
+  const description = String(item?.details || item?.profile_wish_description || "").trim();
   const imageUri = resolveDisplayUri(item, profileUid);
   const seeking = toSeekingPreview(item);
   const showFooter = showActions && (onEdit || onDelete);
 
+  const softSurfaceColor = profileMatch && !darkMode ? SL.cardBg : null;
+  const softLineColor = profileMatch && !darkMode ? "#D6E6FA" : null;
+
   return (
-    <View style={[styles.card, darkMode && styles.cardDark]}>
+    <View style={[styles.card, darkMode && styles.cardDark, profileMatch && styles.cardProfile, profileMatch && darkMode && styles.cardProfileDark]}>
       {showModerationBanner ? <SeekingModerationBanner item={item} darkMode={darkMode} compact /> : null}
-      <View style={styles.topRow}>
+      <View style={[styles.topRow, profileMatch && styles.topRowProfile]}>
         <ProfileSectionItemImage section='seeking' imageUri={imageUri} imageIsPublic={item?.profile_wish_image_is_public} size={56} darkMode={darkMode} />
         <View style={styles.textColumn}>
           <View style={styles.titleRow}>
-            <Text style={[styles.title, darkMode && styles.titleDark]} numberOfLines={2}>
+            <Text style={[styles.title, darkMode && styles.titleDark, profileMatch && styles.titleProfile]} numberOfLines={profileMatch ? undefined : 2}>
               {title}
             </Text>
-            {onVisibilityChange ? (
+            {!profileMatch && onVisibilityChange ? (
               <ConnectionVisibilityPicker value={item?.visibility} onChange={onVisibilityChange} darkMode={darkMode} allowCircleLevel allowMultiDegree />
-            ) : item?.isPublic === false ? (
+            ) : !profileMatch && item?.isPublic === false ? (
               <View style={[styles.hiddenBadge, darkMode && styles.hiddenBadgeDark]}>
                 <Text style={styles.hiddenBadgeText}>Hidden</Text>
               </View>
             ) : null}
           </View>
           {description ? (
-            <Text style={[styles.description, darkMode && styles.descriptionDark]} numberOfLines={2}>
+            <Text style={[styles.description, darkMode && styles.descriptionDark, profileMatch && styles.descriptionProfile]} numberOfLines={profileMatch ? undefined : 2}>
               {description}
             </Text>
           ) : null}
         </View>
       </View>
-      <SeekingCardDetails seeking={seeking} darkMode={darkMode} metaTextStyle={[styles.metaText, darkMode && styles.metaTextDark]} />
+      <SeekingCardDetails
+        seeking={seeking}
+        darkMode={darkMode}
+        metaTextStyle={[styles.metaText, darkMode && styles.metaTextDark]}
+        softSurfaceColor={softSurfaceColor}
+        softLineColor={softLineColor}
+      />
       {showFooter ? (
         <View style={[styles.footer, darkMode && styles.footerDark]}>
           <View style={styles.footerSpacer} />
@@ -111,11 +123,23 @@ const styles = StyleSheet.create({
     borderColor: "#404040",
     backgroundColor: "#2d2d2d",
   },
+  cardProfile: {
+    backgroundColor: SL.pageBg,
+    borderColor: SL.cardBorder,
+    borderRadius: 8,
+  },
+  cardProfileDark: {
+    backgroundColor: "#252525",
+    borderColor: "#404040",
+  },
   topRow: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 10,
     marginBottom: 4,
+  },
+  topRowProfile: {
+    marginBottom: 8,
   },
   textColumn: {
     flex: 1,
@@ -133,6 +157,9 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: "#111827",
   },
+  titleProfile: {
+    fontWeight: "500",
+  },
   titleDark: {
     color: "#f9fafb",
   },
@@ -140,6 +167,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: "#4b5563",
     lineHeight: 20,
+  },
+  descriptionProfile: {
+    color: "#666",
   },
   descriptionDark: {
     color: "#d1d5db",

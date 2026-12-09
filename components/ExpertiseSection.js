@@ -1053,7 +1053,7 @@ const ExpertiseSection = ({
           {!hideItemVisibilityToggle || !disableDelete ? (
             <View style={[formStyles.titleBar, darkMode && formStyles.darkTitleBar]}>
               <Text style={[formStyles.titleText, darkMode && formStyles.darkTitleText]}>
-                {editSnapshotRef.current ? `Edit Offering #${index + 1}` : "Add New Offering"}
+                {String(item.profile_expertise_uid || "").trim() ? `Edit Offering #${index + 1}` : "Add New Offering"}
               </Text>
               <View style={styles.titleBarActions}>
                 {!hideItemVisibilityToggle ? (

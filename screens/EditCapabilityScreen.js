@@ -55,12 +55,59 @@ function appendAudience(payload, audienceKey, value) {
   payload.append(audienceKey, JSON.stringify(visibilityValueToAudience(value)));
 }
 
+function createEmptyOfferingFormItem() {
+  return {
+    profile_expertise_uid: "",
+    name: "",
+    description: "",
+    links: [],
+    quantity: "",
+    cost: "",
+    bounty: "",
+    profile_expertise_image: "",
+    profile_expertise_image_is_public: 1,
+    profile_expertise_start: "",
+    profile_expertise_end: "",
+    profile_expertise_location: "",
+    profile_expertise_latitude: null,
+    profile_expertise_longitude: null,
+    profile_expertise_city: "",
+    profile_expertise_state: "",
+    profile_expertise_zip: "",
+    profile_expertise_mode: "",
+    profile_expertise_is_taxable: 0,
+    profile_expertise_tax_rate: "",
+    profile_expertise_condition_type: "na",
+    profile_expertise_condition_detail: "",
+    profile_expertise_bounty_type: "total",
+    profile_expertise_new_customers_only: 0,
+    profile_expertise_is_returnable: 0,
+    profile_expertise_return_window_days: "",
+    profile_expertise_shipping: null,
+    profile_expertise_shipping_amount: "",
+    profile_expertise_shipping_refundable: 0,
+    profile_expertise_free_shipping: 0,
+    profile_expertise_buyer_pays_shipping: 0,
+    profile_expertise_shipping_cost_type: "",
+    profile_expertise_qty_unlimited: 1,
+    profile_expertise_refund_policy: "",
+    isPublic: true,
+    visibility: "everyone",
+    _expNewImageUri: "",
+    _expWebImageFile: null,
+    _expOriginalImage: "",
+    _expDeleteImageUrl: "",
+    _expImageError: false,
+  };
+}
+
 export default function EditCapabilityScreen({ route, navigation }) {
-  const { user: routeUser, profile_uid: routeProfileUid, focusExpertiseUid: focusExpertiseUidParam } = route.params || {};
+  const { user: routeUser, profile_uid: routeProfileUid, focusExpertiseUid: focusExpertiseUidParam, createNew: createNewParam } = route.params || {};
   const { darkMode } = useDarkMode();
 
   const profileUID = String(routeProfileUid || routeUser?.profile_uid || "").trim();
   const focusExpertiseUid = String(focusExpertiseUidParam || "").trim();
+  const createNew = !!createNewParam || !focusExpertiseUid;
 
   const initialSplit = useMemo(() => splitModeratedExpertise(routeUser, profileUID), [routeUser, profileUID]);
   const allExpertiseRef = useRef(initialSplit.expertise);
@@ -69,13 +116,14 @@ export default function EditCapabilityScreen({ route, navigation }) {
   const pendingRemoveActionRef = useRef(null);
 
   const focusedInitial = useMemo(() => {
+    if (createNew) return createEmptyOfferingFormItem();
     const list = initialSplit.expertise || [];
     if (focusExpertiseUid) {
       const match = list.find((e) => String(e.profile_expertise_uid || "").trim() === focusExpertiseUid);
       if (match) return match;
     }
-    return list[0] || null;
-  }, [initialSplit.expertise, focusExpertiseUid]);
+    return null;
+  }, [initialSplit.expertise, focusExpertiseUid, createNew]);
 
   const [expertise, setExpertiseState] = useState(() => (focusedInitial ? [JSON.parse(JSON.stringify(focusedInitial))] : []));
   const [isChanged, setIsChanged] = useState(false);
@@ -209,11 +257,13 @@ export default function EditCapabilityScreen({ route, navigation }) {
 
     const edited = expertise[0];
     const editedUid = String(edited.profile_expertise_uid || "").trim();
-    const allEditable = (allExpertiseRef.current || []).map((item) => {
+    let allEditable = (allExpertiseRef.current || []).map((item) => {
       const uid = String(item.profile_expertise_uid || "").trim();
       return uid && uid === editedUid ? edited : item;
     });
-    if (editedUid && !allEditable.some((item) => String(item.profile_expertise_uid || "").trim() === editedUid)) {
+    if (!editedUid) {
+      allEditable = [...allEditable, edited];
+    } else if (!allEditable.some((item) => String(item.profile_expertise_uid || "").trim() === editedUid)) {
       allEditable.push(edited);
     }
 
@@ -356,7 +406,7 @@ export default function EditCapabilityScreen({ route, navigation }) {
 
   return (
     <View style={[styles.page, { backgroundColor: darkMode ? "#1a1a1a" : PROFILE_PAGE_BG }]}>
-      <SmartLinksBrandHeader screen='profile' pageTitle='Edit Capability' onBackPress={requestLeave} />
+      <SmartLinksBrandHeader screen='profile' pageTitle={createNew ? "Add Offering" : "Edit Offering"} onBackPress={requestLeave} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps='handled'>
           <View style={[styles.sectionCard, darkMode && styles.sectionCardDark]}>
@@ -378,7 +428,7 @@ export default function EditCapabilityScreen({ route, navigation }) {
               singleItemMode
               disableDelete
               hideFormFooterButtons
-              focusExpertiseUid={focusExpertiseUid || focusedInitial.profile_expertise_uid}
+              focusExpertiseUid={createNew ? undefined : focusExpertiseUid || focusedInitial.profile_expertise_uid}
             />
           </View>
 

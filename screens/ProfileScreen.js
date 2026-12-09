@@ -102,7 +102,12 @@ import {
   normalizeOfferingModeration,
 } from "../utils/offeringModeration";
 import { buildOfferingCardModel } from "../utils/offeringResubmission";
-import { getSeekingModeratedState, isSeekingModeratedBlocked, normalizeSeekingModeration } from "../utils/seekingModeration";
+import {
+  canSeekingBeEdited,
+  getSeekingModeratedState,
+  isSeekingModeratedBlocked,
+  normalizeSeekingModeration,
+} from "../utils/seekingModeration";
 import { pickSeekingListingCommerceFields } from "../utils/wishResubmission";
 import {
   buildProfileModerationItem,
@@ -474,6 +479,10 @@ const ProfileScreen = ({ route, navigation }) => {
     if (!tab) return;
     setProfileTab(tab);
     if (tab === "capabilities") setShowOffering(true);
+    if (tab === "needs") {
+      setShowSeeking(true);
+      setShowGiftRegistry(true);
+    }
   }, [route.params?.initialTab]);
   /** Count of Level 1 (Circles) connections for the profile being viewed. */
   const [level1ConnectionCount, setLevel1ConnectionCount] = useState(null);
@@ -2158,13 +2167,57 @@ const ProfileScreen = ({ route, navigation }) => {
   const openEditCapability = (expertiseUid) => {
     const uid = String(expertiseUid || "").trim();
     if (!uid) {
-      openEditProfile("capabilities");
+      navigation.navigate("EditCapability", {
+        user,
+        profile_uid: profileUID,
+        createNew: true,
+      });
       return;
     }
     navigation.navigate("EditCapability", {
       user,
       profile_uid: profileUID,
       focusExpertiseUid: uid,
+    });
+  };
+
+  const openNewEditCapability = () => {
+    navigation.navigate("EditCapability", {
+      user,
+      profile_uid: profileUID,
+      createNew: true,
+    });
+  };
+
+  const openEditNeed = (wishUid) => {
+    const uid = String(wishUid || "").trim();
+    if (!uid) {
+      navigation.navigate("EditNeed", {
+        user,
+        profile_uid: profileUID,
+        createNew: true,
+      });
+      return;
+    }
+    navigation.navigate("EditNeed", {
+      user,
+      profile_uid: profileUID,
+      focusWishUid: uid,
+    });
+  };
+
+  const openNewEditNeed = () => {
+    navigation.navigate("EditNeed", {
+      user,
+      profile_uid: profileUID,
+      createNew: true,
+    });
+  };
+
+  const openEditGiftRegistry = () => {
+    navigation.navigate("EditGiftRegistry", {
+      user,
+      profile_uid: profileUID,
     });
   };
 
@@ -2198,6 +2251,42 @@ const ProfileScreen = ({ route, navigation }) => {
           } catch (error) {
             console.warn("[ProfileScreen] deleteCapabilityFromProfile failed:", error);
             Alert.alert("Error", "Could not delete this offering. Please try again.");
+          }
+        },
+      },
+    ]);
+  };
+
+  const deleteNeedFromProfile = (wishUid, title) => {
+    const uid = String(wishUid || "").trim();
+    if (!uid || !isCurrentUserProfile) return;
+    const label = sanitizeText(title) || "this need";
+    Alert.alert("Delete Seeking", `Remove ${label} from your profile?`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            const payload = new FormData();
+            payload.append("delete_wishes", JSON.stringify([uid]));
+            const response = await fetch(`${ProfileScreenAPI}?profile_uid=${encodeURIComponent(String(profileUID || "").trim())}`, {
+              method: "PUT",
+              body: payload,
+              headers: { Accept: "application/json" },
+            });
+            if (!response.ok) {
+              throw new Error(`Delete failed (${response.status})`);
+            }
+            setUser((prev) => {
+              if (!prev) return prev;
+              const nextWishes = (prev.wishes || []).filter((wish) => String(wish.profile_wish_uid || "").trim() !== uid);
+              return { ...prev, wishes: nextWishes };
+            });
+            fetchUserData(profileUID);
+          } catch (error) {
+            console.warn("[ProfileScreen] deleteNeedFromProfile failed:", error);
+            Alert.alert("Error", "Could not delete this seeking post. Please try again.");
           }
         },
       },
@@ -2668,8 +2757,8 @@ const ProfileScreen = ({ route, navigation }) => {
               iconBg={SL.greenSoft}
               expanded={showOffering}
               onToggle={() => setShowOffering(!showOffering)}
-              onAdd={isCurrentUserProfile ? () => openEditProfile("capabilities") : undefined}
-              addLabel='Edit Offering'
+              onAdd={isCurrentUserProfile ? openNewEditCapability : undefined}
+              addLabel='Add Offering'
               darkMode={darkMode}
               headerRight={
                 <TouchableOpacity
@@ -2943,84 +3032,78 @@ const ProfileScreen = ({ route, navigation }) => {
               iconBg='#FCE4EC'
               expanded={showGiftRegistry}
               onToggle={() => setShowGiftRegistry(!showGiftRegistry)}
-              onAdd={isCurrentUserProfile ? () => openEditProfile("giftRegistry") : undefined}
+              onAdd={isCurrentUserProfile ? openEditGiftRegistry : undefined}
               addLabel='Edit Gift Registry'
               darkMode={darkMode}
             >
-              {user.giftRegistry && user.giftRegistry.filter((entry) => entry.isPublic).length > 0 ? (
-                  <View style={[styles.giftTable, darkMode && styles.darkGiftTable, profileLineColor ? { borderColor: profileLineColor } : null]}>
-                    <View
-                      style={[
-                        styles.giftTableRow,
-                        styles.giftTableHeaderRow,
-                        darkMode && styles.darkGiftTableHeaderRow,
-                        profileSoftSurface ? { backgroundColor: profileSoftSurface } : null,
-                        profileLineColor ? { borderBottomColor: profileLineColor } : null,
-                      ]}
-                    >
+              {(() => {
+                const publicGifts = (user.giftRegistry || []).filter((entry) => entry.isPublic);
+                if (publicGifts.length === 0) {
+                  return <ProfileSectionEmpty darkMode={darkMode}>{isCurrentUserProfile ? "Add gifts with +." : "No gifts yet."}</ProfileSectionEmpty>;
+                }
+                return (
+                  <View style={[styles.giftTable, darkMode && styles.darkGiftTable]}>
+                    <View style={[styles.giftTableRow, styles.giftTableHeaderRow, darkMode && styles.darkGiftTableHeaderRow]}>
                       <Text style={[styles.giftTableHeaderCell, styles.giftColTitle, darkMode && styles.darkGiftTableHeaderCell]}>Title</Text>
                       <Text style={[styles.giftTableHeaderCell, styles.giftColCost, darkMode && styles.darkGiftTableHeaderCell]}>Cost</Text>
                       <Text style={[styles.giftTableHeaderCell, styles.giftColQty, darkMode && styles.darkGiftTableHeaderCell]}>Qty</Text>
                       <Text style={[styles.giftTableHeaderCell, styles.giftColLink, darkMode && styles.darkGiftTableHeaderCell]}>Link</Text>
                       <Text style={[styles.giftTableHeaderCell, styles.giftColNote, darkMode && styles.darkGiftTableHeaderCell]}>Note</Text>
                     </View>
-                    {user.giftRegistry
-                      .filter((entry) => entry.isPublic)
-                      .map((entry, index) => {
-                        const costLabel =
-                          entry.approxCost !== "" && entry.approxCost != null && !Number.isNaN(Number(entry.approxCost))
-                            ? `$${Number(entry.approxCost).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
-                            : "—";
-                        const qtyLabel = entry.quantity !== "" && entry.quantity != null ? String(entry.quantity) : "—";
-                        const linkLabel = productLinkDisplayLabel(entry.productLink);
-                        const openProductLink = () => {
-                          const url = normalizeProductLinkUrl(entry.productLink);
-                          if (!url) return;
-                          Linking.openURL(url).catch(() => Alert.alert("Error", "Could not open product link."));
-                        };
-                        return (
-                          <View
-                            key={entry.profile_gift_uid || index}
-                            style={[
-                              styles.giftTableRow,
-                              index % 2 === 1 && styles.giftTableRowAlt,
-                              darkMode && index % 2 === 1 && styles.darkGiftTableRowAlt,
-                              profileSoftSurface && index % 2 === 1 ? { backgroundColor: profileSoftSurface } : null,
-                              profileLineColor ? { borderBottomColor: profileLineColor } : null,
-                            ]}
-                          >
-                            <Text style={[styles.giftTableCell, styles.giftColTitle, darkMode && styles.darkGiftTableCell]} numberOfLines={1} ellipsizeMode='tail'>
-                              {entry.name || "—"}
-                            </Text>
-                            <Text style={[styles.giftTableCell, styles.giftColCost, darkMode && styles.darkGiftTableCell]} numberOfLines={1} ellipsizeMode='tail'>
-                              {costLabel}
-                            </Text>
-                            <Text style={[styles.giftTableCell, styles.giftColQty, darkMode && styles.darkGiftTableCell]} numberOfLines={1} ellipsizeMode='tail'>
-                              {qtyLabel}
-                            </Text>
-                            <View style={styles.giftColLink}>
-                              {linkLabel ? (
-                                <TouchableOpacity onPress={openProductLink} activeOpacity={0.7} hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}>
-                                  <Text style={[styles.giftTableCell, styles.giftLinkText]} numberOfLines={1} ellipsizeMode='tail'>
-                                    {linkLabel}
-                                  </Text>
-                                </TouchableOpacity>
-                              ) : (
-                                <Text style={[styles.giftTableCell, darkMode && styles.darkGiftTableCell]} numberOfLines={1}>
-                                  —
+                    {publicGifts.map((entry, index) => {
+                      const costLabel =
+                        entry.approxCost !== "" && entry.approxCost != null && !Number.isNaN(Number(entry.approxCost))
+                          ? `$${Number(entry.approxCost).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+                          : "—";
+                      const qtyLabel = entry.quantity !== "" && entry.quantity != null ? String(entry.quantity) : "—";
+                      const linkLabel = productLinkDisplayLabel(entry.productLink);
+                      const openProductLink = () => {
+                        const url = normalizeProductLinkUrl(entry.productLink);
+                        if (!url) return;
+                        Linking.openURL(url).catch(() => Alert.alert("Error", "Could not open product link."));
+                      };
+                      const isLast = index === publicGifts.length - 1;
+                      return (
+                        <View
+                          key={entry.profile_gift_uid || index}
+                          style={[
+                            styles.giftTableRow,
+                            index % 2 === 1 && styles.giftTableRowAlt,
+                            darkMode && index % 2 === 1 && styles.darkGiftTableRowAlt,
+                            isLast && styles.giftTableRowLast,
+                          ]}
+                        >
+                          <Text style={[styles.giftTableCell, styles.giftColTitle, darkMode && styles.darkGiftTableCell]} numberOfLines={1} ellipsizeMode='tail'>
+                            {entry.name || "—"}
+                          </Text>
+                          <Text style={[styles.giftTableCell, styles.giftColCost, darkMode && styles.darkGiftTableCell]} numberOfLines={1} ellipsizeMode='tail'>
+                            {costLabel}
+                          </Text>
+                          <Text style={[styles.giftTableCell, styles.giftColQty, darkMode && styles.darkGiftTableCell]} numberOfLines={1} ellipsizeMode='tail'>
+                            {qtyLabel}
+                          </Text>
+                          <View style={styles.giftColLink}>
+                            {linkLabel ? (
+                              <TouchableOpacity onPress={openProductLink} activeOpacity={0.7} hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}>
+                                <Text style={[styles.giftTableCell, styles.giftLinkText]} numberOfLines={1} ellipsizeMode='tail'>
+                                  {linkLabel}
                                 </Text>
-                              )}
-                            </View>
-                            <Text style={[styles.giftTableCell, styles.giftColNote, darkMode && styles.darkGiftTableCell]} numberOfLines={1} ellipsizeMode='tail'>
-                              {entry.description ? String(entry.description) : "—"}
-                            </Text>
+                              </TouchableOpacity>
+                            ) : (
+                              <Text style={[styles.giftTableCell, darkMode && styles.darkGiftTableCell]} numberOfLines={1}>
+                                —
+                              </Text>
+                            )}
                           </View>
-                        );
-                      })}
+                          <Text style={[styles.giftTableCell, styles.giftColNote, darkMode && styles.darkGiftTableCell]} numberOfLines={1} ellipsizeMode='tail'>
+                            {entry.description ? String(entry.description) : "—"}
+                          </Text>
+                        </View>
+                      );
+                    })}
                   </View>
-                ) : (
-                  <ProfileSectionEmpty darkMode={darkMode}>{isCurrentUserProfile ? "Add gifts in Edit Profile." : "No gifts yet."}</ProfileSectionEmpty>
-                )}
+                );
+              })()}
             </ExperienceOverviewCard>
           )}
 
@@ -3035,8 +3118,8 @@ const ProfileScreen = ({ route, navigation }) => {
               iconBg={SL.orangeSoft}
               expanded={showSeeking}
               onToggle={() => setShowSeeking(!showSeeking)}
-              onAdd={isCurrentUserProfile ? () => openEditProfile("seeking") : undefined}
-              addLabel='Edit Seeking'
+              onAdd={isCurrentUserProfile ? openNewEditNeed : undefined}
+              addLabel='Add Seeking'
               darkMode={darkMode}
             >
               {user.wishes &&
@@ -3053,20 +3136,15 @@ const ProfileScreen = ({ route, navigation }) => {
                     })
                     .map((wish, index) => {
                       const wishImageUri = resolveProfileItemImageUri(wish.profile_wish_image, profileUID);
-                      const wishKey = wish.profile_wish_uid || String(index);
+                      const wishUid = String(wish.profile_wish_uid || "").trim();
+                      const wishKey = wishUid || String(index);
                       const seekingModeratedBlocked = isSeekingModeratedBlocked(wish);
                       const seekingTakenDown = getSeekingModeratedState(wish) === MODERATED_TAKEN_DOWN;
-                      const shellStyle = [
-                        index > 0 && styles.expOverviewItemDivider,
-                        index > 0 && darkMode && styles.expOverviewItemDividerDark,
-                        seekingTakenDown && (darkMode ? styles.darkTakenDownOfferingCard : styles.takenDownOfferingCard),
-                        seekingTakenDown && styles.expOverviewFlaggedItem,
-                      ];
 
                       const findOfferersBtn =
                         isCurrentUserProfile && !seekingModeratedBlocked ? (
                           <TouchableOpacity
-                            style={[styles.profileMatchButton, styles.profileMatchButtonAboveBounty, darkMode && styles.darkProfileMatchButton]}
+                            style={[styles.profileMatchButton, styles.profileMatchButtonInOwnerRow, darkMode && styles.darkProfileMatchButton]}
                             activeOpacity={0.75}
                             onPress={() =>
                               setFindOfferersSeeking({
@@ -3081,64 +3159,72 @@ const ProfileScreen = ({ route, navigation }) => {
                           </TouchableOpacity>
                         ) : null;
 
+                      const openWishResponses = () => {
+                        const wishDataForNavigation = {
+                          wish_uid: wish.profile_wish_uid,
+                          title: wish.helpNeeds,
+                          description: wish.details,
+                          bounty: wish.amount,
+                          cost: wish.cost,
+                          profile_wish_quantity: wish.profile_wish_quantity,
+                          profile_wish_image: wish.profile_wish_image,
+                          profile_wish_image_is_public: wish.profile_wish_image_is_public,
+                          profile_wish_start: wish.profile_wish_start,
+                          profile_wish_end: wish.profile_wish_end,
+                          profile_wish_location: wish.profile_wish_location,
+                          profile_wish_city: wish.profile_wish_city,
+                          profile_wish_state: wish.profile_wish_state,
+                          profile_wish_zip: wish.profile_wish_zip,
+                          profile_wish_mode: wish.profile_wish_mode,
+                          ...pickSeekingListingCommerceFields(wish),
+                          profile_wish_updated_at: wish.profile_wish_updated_at ?? wish.updated_at,
+                        };
+                        const profileDataForNavigation = {
+                          firstName: user.firstName,
+                          lastName: user.lastName,
+                          email: user.email,
+                          phone: user.phoneNumber,
+                          image: user.profileImage,
+                          tagLine: user.tagLine,
+                          city: user.city,
+                          state: user.state,
+                          emailIsPublic: user.emailIsPublic,
+                          phoneIsPublic: user.phoneIsPublic,
+                          imageIsPublic: user.imageIsPublic,
+                          tagLineIsPublic: user.tagLineIsPublic,
+                          locationIsPublic: user.locationIsPublic,
+                        };
+                        navigation.navigate("WishResponses", {
+                          wishData: wishDataForNavigation,
+                          profileData: profileDataForNavigation,
+                          profile_uid: profileUID,
+                          profileState: { profile_uid: profileUID, returnTo, searchState },
+                        });
+                      };
+
+                      const responseCount = Number(wish.wish_responses) || 0;
+                      const responsesStat =
+                        isCurrentUserProfile && wish.wish_responses !== undefined ? (
+                          <TouchableOpacity
+                            style={styles.ownerResponseStat}
+                            onPress={openWishResponses}
+                            activeOpacity={0.7}
+                            accessibilityRole='button'
+                            accessibilityLabel={`${responseCount} seeking ${responseCount === 1 ? "response" : "responses"}`}
+                          >
+                            <Ionicons name='people-outline' size={14} color='#9C45F7' />
+                            <Text style={[styles.ownerResponseStatValue, darkMode && styles.ownerResponseStatValueDark]}>{responseCount}</Text>
+                            <Text style={styles.ownerResponseStatLabel}>{responseCount === 1 ? "response" : "responses"}</Text>
+                          </TouchableOpacity>
+                        ) : null;
+
                       const wishCardContent = (
                         <>
                           {isCurrentUserProfile && seekingModeratedBlocked ? <SeekingModerationBanner item={wish} darkMode={darkMode} /> : null}
-                          <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10, marginBottom: 2 }}>
+                          <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10, marginBottom: 8 }}>
                             <ProfileSectionItemImage section='seeking' imageUri={wishImageUri} imageIsPublic={wish.profile_wish_image_is_public} size={56} darkMode={darkMode} />
                             <View style={{ flex: 1, minWidth: 0 }}>
-                              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 2 }}>
-                                <Text style={[styles.inputText, darkMode && styles.darkInputText, { fontWeight: "500", flex: 1 }]}>{wish.helpNeeds || ""}</Text>
-                                {isCurrentUserProfile && wish.wish_responses !== undefined && wish.wish_responses > 0 && (
-                                  <TouchableOpacity
-                                    onPress={() => {
-                                      const wishDataForNavigation = {
-                                        wish_uid: wish.profile_wish_uid,
-                                        title: wish.helpNeeds,
-                                        description: wish.details,
-                                        bounty: wish.amount,
-                                        cost: wish.cost,
-                                        profile_wish_quantity: wish.profile_wish_quantity,
-                                        profile_wish_image: wish.profile_wish_image,
-                                        profile_wish_image_is_public: wish.profile_wish_image_is_public,
-                                        profile_wish_start: wish.profile_wish_start,
-                                        profile_wish_end: wish.profile_wish_end,
-                                        profile_wish_location: wish.profile_wish_location,
-                                        profile_wish_city: wish.profile_wish_city,
-                                        profile_wish_state: wish.profile_wish_state,
-                                        profile_wish_zip: wish.profile_wish_zip,
-                                        profile_wish_mode: wish.profile_wish_mode,
-                                        ...pickSeekingListingCommerceFields(wish),
-                                        profile_wish_updated_at: wish.profile_wish_updated_at ?? wish.updated_at,
-                                      };
-                                      const profileDataForNavigation = {
-                                        firstName: user.firstName,
-                                        lastName: user.lastName,
-                                        email: user.email,
-                                        phone: user.phoneNumber,
-                                        image: user.profileImage,
-                                        tagLine: user.tagLine,
-                                        city: user.city,
-                                        state: user.state,
-                                        emailIsPublic: user.emailIsPublic,
-                                        phoneIsPublic: user.phoneIsPublic,
-                                        imageIsPublic: user.imageIsPublic,
-                                        tagLineIsPublic: user.tagLineIsPublic,
-                                        locationIsPublic: user.locationIsPublic,
-                                      };
-                                      navigation.navigate("WishResponses", {
-                                        wishData: wishDataForNavigation,
-                                        profileData: profileDataForNavigation,
-                                        profile_uid: profileUID,
-                                        profileState: { profile_uid: profileUID, returnTo, searchState },
-                                      });
-                                    }}
-                                    activeOpacity={0.7}
-                                  >
-                                    <Text style={[styles.wishResponseLinkText, darkMode && styles.darkWishResponseLinkText]}>Responses: {wish.wish_responses || 0}</Text>
-                                  </TouchableOpacity>
-                                )}
-                              </View>
+                              <Text style={[styles.inputText, darkMode && styles.darkInputText, { fontWeight: "500", marginBottom: 2 }]}>{wish.helpNeeds || ""}</Text>
                               {wish.details ? <Text style={[styles.inputText, darkMode && styles.darkInputText, { marginLeft: 0, color: "#666" }]}>{wish.details}</Text> : null}
                             </View>
                           </View>
@@ -3146,12 +3232,50 @@ const ProfileScreen = ({ route, navigation }) => {
                             seeking={wish}
                             darkMode={darkMode}
                             metaTextStyle={[styles.inputText, styles.seekingMetaText, darkMode && styles.darkSeekingMetaText]}
-                            aboveBounty={findOfferersBtn}
-                            softSurfaceColor={profileSoftSurface}
+                            softSurfaceColor={capabilitySoftSurface}
                             softLineColor={profileLineColor}
                           />
                         </>
                       );
+
+                      const ownerNeedActions =
+                        isCurrentUserProfile && wishUid ? (
+                          <View style={[styles.offeringOwnerActions, darkMode && styles.offeringOwnerActionsDark]}>
+                            <PostOwnerStats kind='seeking' uid={wishUid} ownerUid={profileUID} variant='inline' extras={responsesStat} />
+                            <View style={styles.offeringOwnerActionsSpacer} />
+                            {findOfferersBtn}
+                            {canSeekingBeEdited(wish) ? (
+                              <>
+                                <TouchableOpacity
+                                  onPress={() => openEditNeed(wishUid)}
+                                  style={[styles.offeringOwnerActionButton, styles.offeringOwnerEditButton, darkMode && styles.offeringOwnerEditButtonDark]}
+                                  activeOpacity={0.8}
+                                  accessibilityRole='button'
+                                  accessibilityLabel='Edit seeking'
+                                >
+                                  <ProfileItemEditIcon size={18} tintColor={darkMode ? "#f0c0c0" : "#9e4545"} />
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                  onPress={() => deleteNeedFromProfile(wishUid, wish.helpNeeds || wish.profile_wish_title)}
+                                  style={[styles.offeringOwnerActionButton, styles.offeringOwnerDeleteButton, darkMode && styles.offeringOwnerDeleteButtonDark]}
+                                  activeOpacity={0.8}
+                                  accessibilityRole='button'
+                                  accessibilityLabel='Delete seeking'
+                                >
+                                  <Ionicons name='trash-outline' size={16} color={darkMode ? "#f87171" : "#dc2626"} />
+                                </TouchableOpacity>
+                              </>
+                            ) : null}
+                          </View>
+                        ) : null;
+
+                      const cardShellStyle = [
+                        styles.capabilityItemCard,
+                        darkMode && styles.capabilityItemCardDark,
+                        !darkMode && capabilityCardSurface ? { backgroundColor: capabilityCardSurface } : null,
+                        index > 0 && styles.capabilityItemCardSpacing,
+                        seekingTakenDown && (darkMode ? styles.darkTakenDownOfferingCard : styles.takenDownOfferingCard),
+                      ];
 
                       const openWishDetail = () => {
                         const wishData = {
@@ -3253,7 +3377,7 @@ const ProfileScreen = ({ route, navigation }) => {
 
                       if (routeProfileUID && !isCurrentUserProfile) {
                         return (
-                          <View key={wishKey} style={shellStyle}>
+                          <View key={wishKey} style={cardShellStyle}>
                             <TouchableOpacity activeOpacity={0.7} onPress={openWishDetail}>
                               <View>{wishCardContent}</View>
                             </TouchableOpacity>
@@ -3266,7 +3390,7 @@ const ProfileScreen = ({ route, navigation }) => {
                         return (
                           <TouchableOpacity
                             key={wishKey}
-                            style={shellStyle}
+                            style={cardShellStyle}
                             onPress={openWishDetail}
                             activeOpacity={0.75}
                             accessibilityRole='button'
@@ -3278,8 +3402,9 @@ const ProfileScreen = ({ route, navigation }) => {
                       }
 
                       return (
-                        <View key={wishKey} style={shellStyle}>
+                        <View key={wishKey} style={cardShellStyle}>
                           {wishCardContent}
+                          {ownerNeedActions}
                         </View>
                       );
                     })
@@ -4400,6 +4525,23 @@ const styles = StyleSheet.create({
     alignSelf: "flex-end",
     marginTop: 0,
   },
+  ownerResponseStat: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  ownerResponseStatValue: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#222",
+  },
+  ownerResponseStatValueDark: {
+    color: "#eee",
+  },
+  ownerResponseStatLabel: {
+    fontSize: 12,
+    color: "#666",
+  },
   profileMatchButton: {
     flexDirection: "row",
     alignItems: "center",
@@ -4640,37 +4782,41 @@ const styles = StyleSheet.create({
   },
   giftTable: {
     borderWidth: 1,
-    borderColor: "#e0e0e0",
+    borderColor: SL.cardBorder,
     borderRadius: 8,
     overflow: "hidden",
-    backgroundColor: "#fff",
+    backgroundColor: SL.pageBg,
     marginBottom: 8,
   },
   darkGiftTable: {
     borderColor: "#404040",
-    backgroundColor: "#2d2d2d",
+    backgroundColor: "#252525",
   },
   giftTableRow: {
     flexDirection: "row",
     alignItems: "center",
     paddingVertical: 8,
     paddingHorizontal: 8,
-    borderBottomWidth: 4,
-    borderBottomColor: "#e8e8e8",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: SL.cardBorder,
+    backgroundColor: "transparent",
   },
   giftTableHeaderRow: {
-    backgroundColor: "#f3f3f3",
-    borderBottomColor: "#d0d0d0",
+    backgroundColor: SL.cardBg,
+    borderBottomColor: SL.cardBorder,
   },
   darkGiftTableHeaderRow: {
-    backgroundColor: "#3a3a3a",
-    borderBottomColor: "#555",
+    backgroundColor: "#2d2d2d",
+    borderBottomColor: "#404040",
   },
   giftTableRowAlt: {
-    backgroundColor: "#fafafa",
+    backgroundColor: "rgba(255,255,255,0.35)",
   },
   darkGiftTableRowAlt: {
-    backgroundColor: "#333",
+    backgroundColor: "rgba(255,255,255,0.04)",
+  },
+  giftTableRowLast: {
+    borderBottomWidth: 0,
   },
   giftTableHeaderCell: {
     fontSize: 11,

@@ -6,6 +6,9 @@
  * Usage (Profile Capabilities row): <PostOwnerStats kind="offering" uid={…} ownerUid={…} variant="inline" />
  * Data: POST /api/v1/feed/views (feed.py FeedViews): for the post's owner it counts nothing and
  * returns the numbers; anyone else gets no numbers.
+ *
+ * Optional `extras` (e.g. Seeking Responses link) render in the same stats row — distinct from
+ * feed views/saves/messages.
  */
 import React, { useCallback, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -27,7 +30,7 @@ function Stat({ icon, value, label, darkMode, compact }) {
   );
 }
 
-export default function PostOwnerStats({ kind, uid, ownerUid, variant = "card" }) {
+export default function PostOwnerStats({ kind, uid, ownerUid, variant = "card", extras = null }) {
   const { darkMode } = useDarkMode();
   const route = useRoute();
   // Opened from the Feed: the Feed already has this post's numbers, so show them straight away.
@@ -51,13 +54,18 @@ export default function PostOwnerStats({ kind, uid, ownerUid, variant = "card" }
     }, [kind, uid, ownerUid]),
   );
 
-  if (!stats) return null;
+  if (!stats && !extras) return null;
   const plural = (n, one) => (n === 1 ? one : `${one}s`);
   const statsRow = (
     <View style={[styles.row, inline && styles.rowInline]}>
-      <Stat icon='eye-outline' value={stats.views} label={plural(stats.views, "view")} darkMode={darkMode} compact={inline} />
-      <Stat icon='heart-outline' value={stats.saves} label={plural(stats.saves, "save")} darkMode={darkMode} compact={inline} />
-      <Stat icon='chatbubble-ellipses-outline' value={stats.messages} label={plural(stats.messages, "message")} darkMode={darkMode} compact={inline} />
+      {stats ? (
+        <>
+          <Stat icon='eye-outline' value={stats.views} label={plural(stats.views, "view")} darkMode={darkMode} compact={inline} />
+          <Stat icon='heart-outline' value={stats.saves} label={plural(stats.saves, "save")} darkMode={darkMode} compact={inline} />
+          <Stat icon='chatbubble-ellipses-outline' value={stats.messages} label={plural(stats.messages, "message")} darkMode={darkMode} compact={inline} />
+        </>
+      ) : null}
+      {extras}
     </View>
   );
 
@@ -84,7 +92,7 @@ const styles = StyleSheet.create({
   boxDark: { backgroundColor: "#1e1e1e" },
   title: { fontSize: 11, fontWeight: "600", color: "#888", marginBottom: 8 },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 16 },
-  rowInline: { gap: 10, flexWrap: "nowrap" },
+  rowInline: { gap: 10, flexWrap: "wrap" },
   inlineWrap: { flexShrink: 1, minWidth: 0 },
   stat: { flexDirection: "row", alignItems: "center", gap: 4 },
   value: { fontSize: 15, fontWeight: "700", color: "#222" },

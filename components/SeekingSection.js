@@ -125,7 +125,22 @@ export const getSeekingMissingRequirements = (item) => {
   return missing;
 };
 
-const SeekingSection = ({ wishes: wishesProp = [], setWishes, visibilityLevel, onVisibilityChange, handleDelete, onInputFocus, profileUid = "", profileDefaultAddress = null, darkMode = false }) => {
+const SeekingSection = ({
+  wishes: wishesProp = [],
+  setWishes,
+  visibilityLevel,
+  onVisibilityChange,
+  handleDelete,
+  onInputFocus,
+  profileUid = "",
+  profileDefaultAddress = null,
+  darkMode = false,
+  singleItemMode = false,
+  disableDelete = false,
+  hideItemVisibilityToggle = false,
+  hideFormFooterButtons = false,
+  focusWishUid = "",
+}) => {
   const wishes = Array.isArray(wishesProp) ? wishesProp : [];
   // Stores each rendered card's ref by index so parent can scroll to the new one.
   const cardRefs = useRef({});
@@ -174,6 +189,25 @@ const SeekingSection = ({ wishes: wishesProp = [], setWishes, visibilityLevel, o
     setShowForm(true);
     scrollToCard(index);
   };
+
+  const focusWishUidTrimmed = String(focusWishUid || "").trim();
+  const appliedFocusWishUidRef = useRef("");
+  useEffect(() => {
+    if (!Array.isArray(wishes) || wishes.length === 0) return;
+    if (singleItemMode && !showForm) {
+      const index = focusWishUidTrimmed ? wishes.findIndex((item) => String(item?.profile_wish_uid || "").trim() === focusWishUidTrimmed) : 0;
+      if (index < 0) return;
+      if (focusWishUidTrimmed) appliedFocusWishUidRef.current = focusWishUidTrimmed;
+      startEditSeeking(index);
+      return;
+    }
+    if (!focusWishUidTrimmed) return;
+    if (appliedFocusWishUidRef.current === focusWishUidTrimmed) return;
+    const index = wishes.findIndex((item) => String(item?.profile_wish_uid || "").trim() === focusWishUidTrimmed);
+    if (index < 0) return;
+    appliedFocusWishUidRef.current = focusWishUidTrimmed;
+    startEditSeeking(index);
+  }, [focusWishUidTrimmed, wishes, singleItemMode, showForm]);
 
   const doneEditSeeking = () => {
     if (editingIndex === null) {
@@ -881,21 +915,23 @@ const SeekingSection = ({ wishes: wishesProp = [], setWishes, visibilityLevel, o
 
   return (
     <View style={styles.sectionContainer}>
-      <View ref={sectionHeaderRef} collapsable={false} style={styles.headerRow}>
-        <View style={styles.labelRow}>
-          <Text style={[styles.label, darkMode && styles.labelDark]}>Seeking</Text>
-          {!showForm ? (
-            <TouchableOpacity onPress={addWish} style={styles.addButton} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Text style={[styles.addText, darkMode && styles.addTextDark]}>+</Text>
-            </TouchableOpacity>
-          ) : null}
+      {!singleItemMode ? (
+        <View ref={sectionHeaderRef} collapsable={false} style={styles.headerRow}>
+          <View style={styles.labelRow}>
+            <Text style={[styles.label, darkMode && styles.labelDark]}>Seeking</Text>
+            {!showForm ? (
+              <TouchableOpacity onPress={addWish} style={styles.addButton} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <Text style={[styles.addText, darkMode && styles.addTextDark]}>+</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+          <View style={styles.toggleContainer}>
+            <ConnectionVisibilityPicker value={visibilityLevel} onChange={onVisibilityChange} darkMode={darkMode} simple />
+          </View>
         </View>
-        <View style={styles.toggleContainer}>
-          <ConnectionVisibilityPicker value={visibilityLevel} onChange={onVisibilityChange} darkMode={darkMode} simple />
-        </View>
-      </View>
+      ) : null}
 
-      {wishes.length === 0 && !showForm ? (
+      {!singleItemMode && wishes.length === 0 && !showForm ? (
         <Text style={[styles.emptyText, darkMode && styles.emptyTextDark]}>No seeking posts added yet.</Text>
       ) : null}
 
@@ -914,14 +950,14 @@ const SeekingSection = ({ wishes: wishesProp = [], setWishes, visibilityLevel, o
         >
           {!isEditing ? (
             <>
-              {!showForm && wishes.length > 1 ? <ReorderArrows index={index} count={wishes.length} onMove={moveWish} darkMode={darkMode} /> : null}
+              {!singleItemMode && !showForm && wishes.length > 1 ? <ReorderArrows index={index} count={wishes.length} onMove={moveWish} darkMode={darkMode} /> : null}
               <ProfileSeekingListCard
                 item={item}
                 profileUid={profileUid}
                 darkMode={darkMode}
-                onEdit={() => startEditSeeking(index)}
-                onDelete={() => deleteWish(index)}
-                onVisibilityChange={(level) => handleEntryVisibilityChange(index, level)}
+                onEdit={singleItemMode ? undefined : () => startEditSeeking(index)}
+                onDelete={singleItemMode || disableDelete ? undefined : () => deleteWish(index)}
+                onVisibilityChange={hideItemVisibilityToggle ? undefined : (level) => handleEntryVisibilityChange(index, level)}
               />
               {isIncomplete ? (
                 <TouchableOpacity style={[styles.incompleteBanner, darkMode && styles.incompleteBannerDark]} onPress={() => startEditSeeking(index)}>
@@ -936,26 +972,30 @@ const SeekingSection = ({ wishes: wishesProp = [], setWishes, visibilityLevel, o
           <View style={styles.livePreviewBlock}>
           <View style={styles.previewSection}>
             <Text style={[styles.previewLabel, darkMode && styles.previewLabelDark]}>Customer preview</Text>
-            <ProfileSeekingListCard item={item} profileUid={profileUid} darkMode={darkMode} showActions={false} showModerationBanner={false} />
+            <ProfileSeekingListCard item={item} profileUid={profileUid} darkMode={darkMode} showActions={false} showModerationBanner={false} profileMatch={singleItemMode} />
           </View>
 
           <View style={[formStyles.container, formStyles.containerAfterPreview, darkMode && formStyles.darkContainer]}>
-          <View style={[formStyles.titleBar, darkMode && formStyles.darkTitleBar]}>
-            <Text style={[formStyles.titleText, darkMode && formStyles.darkTitleText]}>
-              {editSnapshotRef.current ? `Edit Seeking #${index + 1}` : "Add New Seeking"}
-            </Text>
-            <View style={styles.titleBarActions}>
-              <View style={styles.toggleContainer}>
-                <ConnectionVisibilityPicker
-                  value={item.visibility}
-                  onChange={(level) => handleEntryVisibilityChange(index, level)}
-                  darkMode={darkMode}
-                  allowCircleLevel
-                  allowMultiDegree
-                />
+          {!hideItemVisibilityToggle || !disableDelete ? (
+            <View style={[formStyles.titleBar, darkMode && formStyles.darkTitleBar]}>
+              <Text style={[formStyles.titleText, darkMode && formStyles.darkTitleText]}>
+                {String(item.profile_wish_uid || "").trim() ? `Edit Seeking #${index + 1}` : "Add New Seeking"}
+              </Text>
+              <View style={styles.titleBarActions}>
+                {!hideItemVisibilityToggle ? (
+                  <View style={styles.toggleContainer}>
+                    <ConnectionVisibilityPicker
+                      value={item.visibility}
+                      onChange={(level) => handleEntryVisibilityChange(index, level)}
+                      darkMode={darkMode}
+                      allowCircleLevel
+                      allowMultiDegree
+                    />
+                  </View>
+                ) : null}
               </View>
             </View>
-          </View>
+          ) : null}
 
           <SeekingModerationBanner item={item} darkMode={darkMode} compact />
 
@@ -1531,37 +1571,39 @@ const SeekingSection = ({ wishes: wishesProp = [], setWishes, visibilityLevel, o
           {isEditing && missingRequirements.length > 0 ? (
             <View style={[styles.missingChecklist, darkMode && styles.missingChecklistDark]}>
               <Text style={[styles.missingChecklistText, darkMode && styles.missingChecklistTextDark]}>
-                Still needed before Done: {missingRequirements.join(", ")}
+                Still needed before {hideFormFooterButtons ? "Save" : "Done"}: {missingRequirements.join(", ")}
               </Text>
             </View>
           ) : null}
 
-          <View style={styles.formFooterButtons}>
-            <TouchableOpacity style={[styles.formCancelButton, darkMode && styles.formCancelButtonDark]} onPress={cancelEditSeeking} activeOpacity={0.8}>
-              <Text style={[styles.formCancelButtonText, darkMode && styles.formCancelButtonTextDark]}>Cancel</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.formDoneButton,
-                darkMode && styles.formDoneButtonDark,
-                !canFinishSeeking && styles.formDoneButtonDisabled,
-                !canFinishSeeking && darkMode && styles.formDoneButtonDisabledDark,
-              ]}
-              onPress={doneEditSeeking}
-              disabled={!canFinishSeeking}
-              activeOpacity={0.8}
-            >
-              <Text
+          {!hideFormFooterButtons ? (
+            <View style={styles.formFooterButtons}>
+              <TouchableOpacity style={[styles.formCancelButton, darkMode && styles.formCancelButtonDark]} onPress={cancelEditSeeking} activeOpacity={0.8}>
+                <Text style={[styles.formCancelButtonText, darkMode && styles.formCancelButtonTextDark]}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
                 style={[
-                  styles.formDoneButtonText,
-                  darkMode && styles.formDoneButtonTextDark,
-                  !canFinishSeeking && styles.formDoneButtonTextDisabled,
+                  styles.formDoneButton,
+                  darkMode && styles.formDoneButtonDark,
+                  !canFinishSeeking && styles.formDoneButtonDisabled,
+                  !canFinishSeeking && darkMode && styles.formDoneButtonDisabledDark,
                 ]}
+                onPress={doneEditSeeking}
+                disabled={!canFinishSeeking}
+                activeOpacity={0.8}
               >
-                Done
-              </Text>
-            </TouchableOpacity>
-          </View>
+                <Text
+                  style={[
+                    styles.formDoneButtonText,
+                    darkMode && styles.formDoneButtonTextDark,
+                    !canFinishSeeking && styles.formDoneButtonTextDisabled,
+                  ]}
+                >
+                  Done
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
           </View>
           </View>
           ) : null}

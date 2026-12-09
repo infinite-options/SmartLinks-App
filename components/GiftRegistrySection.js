@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Image } from "react-native";
 import ConnectionVisibilityPicker from "./ConnectionVisibilityPicker";
+import { SL } from "../config/smartLinksTheme";
 import {
   editProfilePlaceholderProps,
   EDIT_PROFILE_SECTION_TITLE,
@@ -49,6 +50,8 @@ const GiftRegistrySection = ({
   handleDelete,
   onInputFocus,
   darkMode = false,
+  /** Hide the section title / + / audience row (parent page supplies chrome). */
+  hideSectionHeader = false,
 }) => {
   const cardRefs = useRef({});
   const pendingNewIndexRef = useRef(null);
@@ -96,17 +99,26 @@ const GiftRegistrySection = ({
 
   return (
     <View style={styles.sectionContainer}>
-      <View style={styles.header}>
-        <View style={styles.labelRow}>
-          <Text style={[styles.label, darkMode && styles.darkLabel]}>Gift Registry</Text>
-          <TouchableOpacity onPress={addEntry} style={styles.addButton} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Text style={[styles.addText, darkMode && styles.darkAddText]}>+</Text>
-          </TouchableOpacity>
+      {!hideSectionHeader ? (
+        <View style={styles.header}>
+          <View style={styles.labelRow}>
+            <Text style={[styles.label, darkMode && styles.darkLabel]}>Gift Registry</Text>
+            <TouchableOpacity onPress={addEntry} style={styles.addButton} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <Text style={[styles.addText, darkMode && styles.darkAddText]}>+</Text>
+            </TouchableOpacity>
+          </View>
+          <View style={styles.toggleContainer}>
+            <ConnectionVisibilityPicker value={visibilityLevel} onChange={onVisibilityChange} darkMode={darkMode} simple />
+          </View>
         </View>
-        <View style={styles.toggleContainer}>
+      ) : (
+        <View style={styles.standaloneAddRow}>
+          <TouchableOpacity onPress={addEntry} style={styles.standaloneAddPill} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole='button' accessibilityLabel='Add gift'>
+            <Text style={styles.standaloneAddPillText}>+ Add gift</Text>
+          </TouchableOpacity>
           <ConnectionVisibilityPicker value={visibilityLevel} onChange={onVisibilityChange} darkMode={darkMode} simple />
         </View>
-      </View>
+      )}
 
       {giftRegistry.map((item, index) => (
         <View
@@ -202,6 +214,26 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 10,
   },
+  standaloneAddRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12,
+    gap: 8,
+  },
+  standaloneAddPill: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: SL.cardBorder,
+    backgroundColor: SL.cardBg,
+  },
+  standaloneAddPillText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: SL.textPrimary,
+  },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -215,12 +247,12 @@ const styles = StyleSheet.create({
   darkAddText: { color: "#fff" },
   labelRow: { ...EDIT_PROFILE_TITLE_ROW },
   card: {
-    backgroundColor: "#F5F5F5",
+    backgroundColor: SL.pageBg,
     borderRadius: 8,
     padding: 12,
     marginBottom: 0,
     borderWidth: 1,
-    borderColor: "#ccc",
+    borderColor: SL.cardBorder,
   },
   cardDark: {
     backgroundColor: "#2d2d2d",
