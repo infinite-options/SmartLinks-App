@@ -17,7 +17,6 @@ import {
   BackHandler,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
 import SmartLinksBrandHeader from "../components/SmartLinksBrandHeader";
 import BottomNavBar from "../components/BottomNavBar";
 import SeekingSection, {
@@ -393,28 +392,21 @@ export default function EditNeedScreen({ route, navigation }) {
       <SmartLinksBrandHeader screen='profile' pageTitle={createNew ? "Add Need" : "Edit Need"} onBackPress={requestLeave} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps='handled'>
-          <View style={[styles.sectionCard, darkMode && styles.sectionCardDark]}>
-            <View style={styles.sectionHeader}>
-              <View style={[styles.sectionIcon, { backgroundColor: SL.orangeSoft }]}>
-                <Ionicons name='locate' size={16} color={SL.orange} />
-              </View>
-              <Text style={[styles.sectionTitle, darkMode && styles.sectionTitleDark]}>Seeking</Text>
-            </View>
-            <SeekingSection
-              wishes={wishes}
-              setWishes={setWishes}
-              visibilityLevel={wishesVisibility}
-              onVisibilityChange={() => {}}
-              handleDelete={() => {}}
-              profileUid={profileUID}
-              profileDefaultAddress={profileDefaultAddress}
-              darkMode={darkMode}
-              singleItemMode
-              disableDelete
-              hideFormFooterButtons
-              focusWishUid={createNew ? undefined : focusWishUid || focusedInitial.profile_wish_uid}
-            />
-          </View>
+          {/* No outer white shell — Customer Preview + Edit Seeking cards sit on page bg (2 layers, like Profile / Edit Offering). */}
+          <SeekingSection
+            wishes={wishes}
+            setWishes={setWishes}
+            visibilityLevel={wishesVisibility}
+            onVisibilityChange={() => {}}
+            handleDelete={() => {}}
+            profileUid={profileUID}
+            profileDefaultAddress={profileDefaultAddress}
+            darkMode={darkMode}
+            singleItemMode
+            disableDelete
+            hideFormFooterButtons
+            focusWishUid={createNew ? undefined : focusWishUid || focusedInitial.profile_wish_uid}
+          />
 
           <View style={styles.footerRow}>
             <TouchableOpacity style={[styles.cancelPill, darkMode && styles.cancelPillDark]} onPress={requestLeave} activeOpacity={0.8} disabled={isLoading}>
@@ -456,39 +448,6 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: PROFILE_PAGE_BG },
   flex: { flex: 1 },
   scrollContent: { padding: 16, paddingBottom: 120 },
-  sectionCard: {
-    backgroundColor: SL.cardBg,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: SL.cardBorder,
-    padding: 14,
-  },
-  sectionCardDark: {
-    backgroundColor: "#2d2d2d",
-    borderColor: "#404040",
-  },
-  sectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 12,
-  },
-  sectionIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  sectionTitle: {
-    flex: 1,
-    fontSize: 16,
-    fontWeight: "700",
-    color: SL.textPrimary,
-  },
-  sectionTitleDark: {
-    color: "#f5f5f5",
-  },
   emptyWrap: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
   emptyText: { fontSize: 15, color: "#666", marginBottom: 16, textAlign: "center" },
   emptyTextDark: { color: "#aaa" },

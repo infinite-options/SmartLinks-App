@@ -72,6 +72,7 @@ import { isWishEnded } from "../utils/wishUtils";
 import { resolveProfileItemImageUri } from "../utils/resolveProfileItemImageUri";
 import ProfileSectionItemImage from "../components/ProfileSectionItemImage";
 import ProfileItemEditIcon from "../components/ProfileItemEditIcon";
+import ReorderArrows from "../components/ReorderArrows";
 import ReviewImageStrip from "../components/ReviewImageStrip";
 import { formatExpertiseModeForDisplay, getExpertiseModeIoniconNames } from "../utils/expertiseMode";
 import { resolveAudienceLevel, resolveVisibilityLevel } from "../components/ConnectionVisibilityPicker";
@@ -102,7 +103,7 @@ import {
   MODERATED_TAKEN_DOWN,
   normalizeOfferingModeration,
 } from "../utils/offeringModeration";
-import { buildOfferingCardModel } from "../utils/offeringResubmission";
+import { buildOfferingCardModel, mapOfferingFormToPayload, mapProfileOfferingToFormItem } from "../utils/offeringResubmission";
 import {
   canSeekingBeEdited,
   getSeekingModeratedState,
@@ -331,8 +332,41 @@ function isProfileOfferingVisible(exp, isCurrentUserProfile) {
   return isCurrentUserProfile ? exp.isPublic || isOfferingModeratedBlocked(exp) : exp.isPublic;
 }
 
-/** Profile tab section in the Experience card format. Collapse stays on the right. */
-function ExperienceOverviewCard({ title, icon, iconColor, iconBg, expanded, onToggle, onAdd, addLabel, darkMode, headerRight = null, children }) {
+/** Profile tab section in the Experience card format. Collapse stays on the right.
+ *  `bare` — no outer white shell (2 layers: page bg + item cards); header row still shows icon/title/+. */
+function ExperienceOverviewCard({ title, icon, iconColor, iconBg, expanded, onToggle, onAdd, addLabel, darkMode, headerRight = null, bare = false, children }) {
+  if (bare) {
+    return (
+      <View style={styles.expOverviewBare}>
+        <View style={styles.expOverviewBareHeader}>
+          <View style={[styles.expOverviewIcon, { backgroundColor: iconBg }]}>
+            <Ionicons name={icon} size={16} color={iconColor} />
+          </View>
+          <View style={styles.expOverviewTitleRow}>
+            <Text style={[styles.expOverviewTitle, darkMode && styles.expOverviewTitleDark]} numberOfLines={2}>
+              {title}
+            </Text>
+            {typeof onAdd === "function" ? (
+              <TouchableOpacity
+                onPress={onAdd}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole='button'
+                accessibilityLabel={addLabel || `Edit ${title}`}
+                activeOpacity={0.7}
+                style={styles.expOverviewAddHit}
+              >
+                <Text style={styles.expOverviewAddPlus}>+</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+          <View style={styles.expOverviewHeaderSpacer} />
+          {headerRight}
+        </View>
+        {children}
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.expOverviewCard, darkMode && styles.expOverviewCardDark]}>
       <View style={[styles.expOverviewHeader, expanded && styles.expOverviewHeaderOpen]}>
@@ -2344,6 +2378,41 @@ const ProfileScreen = ({ route, navigation }) => {
     });
   };
 
+  const moveCapabilityOnProfile = async (from, to) => {
+    if (!isCurrentUserProfile || !user?.expertise) return;
+    const visible = (user.expertise || []).filter((exp) => isProfileOfferingVisible(exp, true));
+    if (to < 0 || to >= visible.length || from === to) return;
+
+    const reorderedVisible = [...visible];
+    const [moved] = reorderedVisible.splice(from, 1);
+    reorderedVisible.splice(to, 0, moved);
+    const visibleUids = new Set(reorderedVisible.map((e) => String(e.profile_expertise_uid || "").trim()).filter(Boolean));
+    const rest = (user.expertise || []).filter((e) => !visibleUids.has(String(e.profile_expertise_uid || "").trim()));
+    const nextExpertise = [...reorderedVisible, ...rest];
+    const previousExpertise = user.expertise;
+
+    setUser((prev) => (prev ? { ...prev, expertise: nextExpertise } : prev));
+
+    try {
+      const formItems = nextExpertise.map((e) => mapProfileOfferingToFormItem(e, profileUID));
+      const payload = new FormData();
+      payload.append("profile_uid", String(profileUID || "").trim());
+      payload.append("expertise_info", JSON.stringify(formItems.map(mapOfferingFormToPayload)));
+      const response = await fetch(`${ProfileScreenAPI}?profile_uid=${encodeURIComponent(String(profileUID || "").trim())}`, {
+        method: "PUT",
+        body: payload,
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) {
+        throw new Error(`Reorder failed (${response.status})`);
+      }
+    } catch (error) {
+      console.warn("[ProfileScreen] moveCapabilityOnProfile failed:", error);
+      setUser((prev) => (prev ? { ...prev, expertise: previousExpertise } : prev));
+      Alert.alert("Error", "Could not update offering order. Please try again.");
+    }
+  };
+
   const deleteCapabilityFromProfile = (expertiseUid, title) => {
     const uid = String(expertiseUid || "").trim();
     if (!uid || !isCurrentUserProfile) return;
@@ -2960,6 +3029,7 @@ const ProfileScreen = ({ route, navigation }) => {
               onAdd={isCurrentUserProfile ? openNewEditCapability : undefined}
               addLabel='Add Offering'
               darkMode={darkMode}
+              bare
               headerRight={
                 <TouchableOpacity
                   style={styles.offeringCartButton}
@@ -2978,17 +3048,19 @@ const ProfileScreen = ({ route, navigation }) => {
               }
             >
               {user.expertise && user.expertise.filter((exp) => isProfileOfferingVisible(exp, isCurrentUserProfile)).length > 0 ? (
-                  user.expertise
-                    .filter((exp) => isProfileOfferingVisible(exp, isCurrentUserProfile))
-                    .sort((a, b) => {
-                      if (!focusOfferingUid) return 0;
-                      const aUid = String(a.profile_expertise_uid || "").trim();
-                      const bUid = String(b.profile_expertise_uid || "").trim();
-                      if (aUid === focusOfferingUid) return -1;
-                      if (bUid === focusOfferingUid) return 1;
-                      return 0;
-                    })
-                    .map((exp, index) => {
+                  (() => {
+                    const visibleOfferings = user.expertise
+                      .filter((exp) => isProfileOfferingVisible(exp, isCurrentUserProfile))
+                      .sort((a, b) => {
+                        if (!focusOfferingUid) return 0;
+                        const aUid = String(a.profile_expertise_uid || "").trim();
+                        const bUid = String(b.profile_expertise_uid || "").trim();
+                        if (aUid === focusOfferingUid) return -1;
+                        if (bUid === focusOfferingUid) return 1;
+                        return 0;
+                      });
+                    const visibleOfferingCount = visibleOfferings.length;
+                    return visibleOfferings.map((exp, index) => {
                       const offeringUid = String(exp.profile_expertise_uid || "").trim();
                       const expImageUri = resolveProfileItemImageUri(exp.profile_expertise_image, profileUID);
                       const offeringModeratedBlocked = isOfferingModeratedBlocked(exp);
@@ -3019,53 +3091,79 @@ const ProfileScreen = ({ route, navigation }) => {
                             <Text style={[styles.profileMatchButtonText, darkMode && styles.darkProfileMatchButtonText]}>Find seekers</Text>
                           </TouchableOpacity>
                         ) : null;
+                      const salesCount = Number(exp.expertise_sales) || 0;
+                      const offeringResponseCount = Number(exp.expertise_responses) || 0;
+                      const salesStat = isCurrentUserProfile ? (
+                        salesCount > 0 ? (
+                          <TouchableOpacity
+                            style={styles.ownerResponseStat}
+                            onPress={() =>
+                              navigation.navigate("Account", {
+                                offeringSalesUid: exp.profile_expertise_uid,
+                                offeringSalesToken: Date.now(),
+                              })
+                            }
+                            activeOpacity={0.7}
+                            accessibilityRole='button'
+                            accessibilityLabel={`${salesCount} offering ${salesCount === 1 ? "sale" : "sales"}`}
+                          >
+                            <Ionicons name='cash-outline' size={14} color='#9C45F7' />
+                            <Text style={[styles.ownerResponseStatValue, darkMode && styles.ownerResponseStatValueDark]}>{salesCount}</Text>
+                            <Text style={styles.ownerResponseStatLabel}>{salesCount === 1 ? "sale" : "sales"}</Text>
+                          </TouchableOpacity>
+                        ) : (
+                          <View style={styles.ownerResponseStat} accessibilityLabel='0 sales'>
+                            <Ionicons name='cash-outline' size={14} color='#9C45F7' />
+                            <Text style={[styles.ownerResponseStatValue, darkMode && styles.ownerResponseStatValueDark]}>0</Text>
+                            <Text style={styles.ownerResponseStatLabel}>sales</Text>
+                          </View>
+                        )
+                      ) : null;
+                      const offeringResponsesStat = isCurrentUserProfile ? (
+                        offeringResponseCount > 0 ? (
+                          <TouchableOpacity
+                            style={styles.ownerResponseStat}
+                            onPress={() => {
+                              navigation.navigate("OfferingResponses", {
+                                expertiseData: expertiseDataForCartModal(exp, profileUID),
+                                profileData: profileDataForCartModal(user),
+                                profile_uid: profileUID,
+                                profileState: { profile_uid: profileUID, returnTo, searchState },
+                              });
+                            }}
+                            activeOpacity={0.7}
+                            accessibilityRole='button'
+                            accessibilityLabel={`${offeringResponseCount} offering ${offeringResponseCount === 1 ? "response" : "responses"}`}
+                          >
+                            <Ionicons name='people-outline' size={14} color='#9C45F7' />
+                            <Text style={[styles.ownerResponseStatValue, darkMode && styles.ownerResponseStatValueDark]}>{offeringResponseCount}</Text>
+                            <Text style={styles.ownerResponseStatLabel}>{offeringResponseCount === 1 ? "response" : "responses"}</Text>
+                          </TouchableOpacity>
+                        ) : (
+                          <View style={styles.ownerResponseStat} accessibilityLabel='0 responses'>
+                            <Ionicons name='people-outline' size={14} color='#9C45F7' />
+                            <Text style={[styles.ownerResponseStatValue, darkMode && styles.ownerResponseStatValueDark]}>0</Text>
+                            <Text style={styles.ownerResponseStatLabel}>responses</Text>
+                          </View>
+                        )
+                      ) : null;
+                      const offeringOwnerStatsExtras =
+                        salesStat || offeringResponsesStat ? (
+                          <>
+                            {salesStat}
+                            {offeringResponsesStat}
+                          </>
+                        ) : null;
+
                       const offeringBody = (
                         <>
                           {isCurrentUserProfile && offeringModeratedBlocked ? <OfferingModerationBanner item={exp} darkMode={darkMode} /> : null}
                           <View style={{ flexDirection: "row", alignItems: "flex-start", marginBottom: 8, gap: 10 }}>
                             <ProfileSectionItemImage section='offering' imageUri={expImageUri} imageIsPublic={exp.profile_expertise_image_is_public} size={56} darkMode={darkMode} />
                             <View style={{ flex: 1, minWidth: 0 }}>
-                              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 2 }}>
-                                {sanitizeText(exp.name) ? (
-                                  <Text style={[styles.inputText, darkMode && styles.darkInputText, { fontWeight: "500", flex: 1 }]}>{sanitizeText(exp.name)}</Text>
-                                ) : (
-                                  <View style={{ flex: 1 }} />
-                                )}
-                                {isCurrentUserProfile && (exp.expertise_sales > 0 || exp.expertise_responses > 0) && (
-                                  <View style={styles.offeringStatsColumn}>
-                                    {exp.expertise_sales > 0 ? (
-                                      <TouchableOpacity
-                                        onPress={() =>
-                                          navigation.navigate("Account", {
-                                            offeringSalesUid: exp.profile_expertise_uid,
-                                            offeringSalesToken: Date.now(),
-                                          })
-                                        }
-                                        activeOpacity={0.7}
-                                      >
-                                        <Text style={[styles.wishResponseLinkText, darkMode && styles.darkWishResponseLinkText]}>Sales: {exp.expertise_sales || 0}</Text>
-                                      </TouchableOpacity>
-                                    ) : (
-                                      <Text style={[styles.wishResponseLinkText, darkMode && styles.darkWishResponseLinkText]}>Sales: 0</Text>
-                                    )}
-                                    {exp.expertise_responses > 0 ? (
-                                      <TouchableOpacity
-                                        onPress={() => {
-                                          navigation.navigate("OfferingResponses", {
-                                            expertiseData: expertiseDataForCartModal(exp, profileUID),
-                                            profileData: profileDataForCartModal(user),
-                                            profile_uid: profileUID,
-                                            profileState: { profile_uid: profileUID, returnTo, searchState },
-                                          });
-                                        }}
-                                        activeOpacity={0.7}
-                                      >
-                                        <Text style={[styles.wishResponseLinkText, darkMode && styles.darkWishResponseLinkText]}>Responses: {exp.expertise_responses || 0}</Text>
-                                      </TouchableOpacity>
-                                    ) : null}
-                                  </View>
-                                )}
-                              </View>
+                              {sanitizeText(exp.name) ? (
+                                <Text style={[styles.inputText, darkMode && styles.darkInputText, { fontWeight: "500", marginBottom: 2 }]}>{sanitizeText(exp.name)}</Text>
+                              ) : null}
                               {sanitizeText(exp.description) ? (
                                 <Text style={[styles.inputText, darkMode && styles.darkInputText, { marginLeft: 0, color: "#666" }]}>{sanitizeText(exp.description)}</Text>
                               ) : null}
@@ -3076,7 +3174,7 @@ const ProfileScreen = ({ route, navigation }) => {
                             darkMode={darkMode}
                             metaTextStyle={[styles.inputText, styles.seekingMetaText, darkMode && styles.darkSeekingMetaText]}
                             showSkedul
-                            softSurfaceColor={capabilitySoftSurface}
+                            softSurfaceColor={profileSoftSurface}
                             softLineColor={profileLineColor}
                           />
                         </>
@@ -3148,7 +3246,7 @@ const ProfileScreen = ({ route, navigation }) => {
                       const ownerCapabilityActions =
                         isCurrentUserProfile && offeringUid ? (
                           <View style={[styles.offeringOwnerActions, darkMode && styles.offeringOwnerActionsDark]}>
-                            <PostOwnerStats kind='offering' uid={offeringUid} ownerUid={profileUID} variant='inline' />
+                            <PostOwnerStats kind='offering' uid={offeringUid} ownerUid={profileUID} variant='inline' extras={offeringOwnerStatsExtras} />
                             <View style={styles.offeringOwnerActionsSpacer} />
                             {findSeekersBtn}
                             {canOfferingBeEdited(exp) ? (
@@ -3175,21 +3273,30 @@ const ProfileScreen = ({ route, navigation }) => {
                             ) : null}
                           </View>
                         ) : null;
+                      // White cards on page bg (2 layers) — same for own and other profiles.
                       const cardShellStyle = [
                         styles.capabilityItemCard,
+                        styles.capabilityItemCardOnPage,
                         darkMode && styles.capabilityItemCardDark,
-                        !darkMode && capabilityCardSurface ? { backgroundColor: capabilityCardSurface } : null,
-                        index > 0 && styles.capabilityItemCardSpacing,
                         offeringTakenDown && (darkMode ? styles.darkTakenDownOfferingCard : styles.takenDownOfferingCard),
                       ];
                       const assignOfferingCardRef = (node) => {
                         if (offeringUid) offeringCardRefs.current[offeringUid] = node;
                       };
+                      const reorderControls =
+                        isCurrentUserProfile && visibleOfferingCount > 1 ? (
+                          <ReorderArrows index={index} count={visibleOfferingCount} onMove={moveCapabilityOnProfile} darkMode={darkMode} />
+                        ) : null;
+                      const wrapOfferingCard = (card) => (
+                        <View key={offeringUid || index} style={index > 0 ? styles.capabilityItemCardSpacing : null}>
+                          {reorderControls}
+                          {card}
+                        </View>
+                      );
                       // Taken-down offerings: view-only detail (no edit). Other own offerings stay non-navigating.
                       if (offeringTakenDown) {
-                        return (
+                        return wrapOfferingCard(
                           <TouchableOpacity
-                            key={offeringUid || index}
                             ref={assignOfferingCardRef}
                             collapsable={false}
                             style={cardShellStyle}
@@ -3204,21 +3311,22 @@ const ProfileScreen = ({ route, navigation }) => {
                         );
                       }
                       if (routeProfileUID && !isCurrentUserProfile) {
-                        return (
-                          <View key={offeringUid || index} ref={assignOfferingCardRef} collapsable={false} style={cardShellStyle}>
+                        return wrapOfferingCard(
+                          <View ref={assignOfferingCardRef} collapsable={false} style={cardShellStyle}>
                             <View>{offeringBody}</View>
                             {messageAboutOfferingBtn}
                           </View>
                         );
                       }
-                      return (
-                        <View key={offeringUid || index} ref={assignOfferingCardRef} collapsable={false} style={cardShellStyle}>
+                      return wrapOfferingCard(
+                        <View ref={assignOfferingCardRef} collapsable={false} style={cardShellStyle}>
                           {offeringBody}
                           {ownerCapabilityActions}
                           {messageAboutOfferingBtn}
                         </View>
                       );
-                    })
+                    });
+                  })()
                 ) : (
                   <ProfileSectionEmpty darkMode={darkMode}>{isCurrentUserProfile ? "Add offerings with +." : "Nothing listed."}</ProfileSectionEmpty>
                 )}
@@ -4879,12 +4987,26 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 12,
   },
+  /** Interests-style white card when sitting directly on page background (no outer shell). */
+  capabilityItemCardOnPage: {
+    backgroundColor: SL.cardBg,
+    borderRadius: 18,
+  },
   capabilityItemCardDark: {
-    backgroundColor: "#252525",
+    backgroundColor: "#2d2d2d",
     borderColor: "#404040",
   },
   capabilityItemCardSpacing: {
     marginTop: 10,
+  },
+  expOverviewBare: {
+    marginTop: 12,
+  },
+  expOverviewBareHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 10,
   },
   offeringOwnerActions: {
     flexDirection: "row",

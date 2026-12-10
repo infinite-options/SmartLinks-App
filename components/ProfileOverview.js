@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Linking, Image } from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Linking, Image, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { SL } from "../config/smartLinksTheme";
 import { sanitizeText } from "../utils/textSanitizer";
@@ -93,9 +93,9 @@ function SectionTitle({ title, titleStyle, numberOfLines, onAdd, addLabel }) {
   );
 }
 
-function ChecklistCard({ title, icon, iconColor, softBg, items, emptyText, checkColor, onItemPress, onAdd, addLabel }) {
+function ChecklistCard({ title, icon, iconColor, softBg, items, emptyText, checkColor, onItemPress, onAdd, addLabel, stacked = false }) {
   return (
-    <View style={styles.splitCard}>
+    <View style={[styles.splitCard, stacked && styles.splitCardStacked]}>
       <View style={styles.splitHeader}>
         <View style={[styles.splitIconWrap, { backgroundColor: softBg }]}>
           <Ionicons name={icon} size={16} color={iconColor} />
@@ -188,6 +188,9 @@ export default function ProfileOverview({
   belowTabs = null,
 }) {
   const canEditSections = isCurrentUserProfile && typeof onEditSection === "function";
+  const { width: windowWidth } = useWindowDimensions();
+  /** Phones / narrow web: stack Offer & Need. Side-by-side from ~tablet width up. */
+  const stackOfferNeed = windowWidth < 640;
   const [aboutExpanded, setAboutExpanded] = useState(false);
   const hasInterestTags = (interestTags || []).length > 0;
   const showInterestsSection = canEditSections || hasInterestTags;
@@ -391,8 +394,8 @@ export default function ProfileOverview({
             ) : null}
           </View>
 
-          {/* Offer / Need */}
-          <View style={styles.splitRow}>
+          {/* Offer / Need — stacked on narrow screens, side-by-side on wider layouts */}
+          <View style={[styles.splitRow, stackOfferNeed && styles.splitRowStacked]}>
             <ChecklistCard
               title={offerCardTitle}
               icon='briefcase'
@@ -404,6 +407,7 @@ export default function ProfileOverview({
               onAdd={canEditSections ? () => onEditSection("capabilities") : undefined}
               addLabel='Add Offering'
               emptyText={isCurrentUserProfile ? "Tap + to add an offering." : "Nothing listed."}
+              stacked={stackOfferNeed}
             />
             <ChecklistCard
               title={needCardTitle}
@@ -416,6 +420,7 @@ export default function ProfileOverview({
               onAdd={canEditSections ? () => onEditSection("seeking") : undefined}
               addLabel='Add Need'
               emptyText={isCurrentUserProfile ? "Tap + to add a need." : "Nothing listed."}
+              stacked={stackOfferNeed}
             />
           </View>
 
@@ -681,6 +686,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 10,
   },
+  splitRowStacked: {
+    flexDirection: "column",
+  },
   splitCard: {
     flex: 1,
     backgroundColor: SL.cardBg,
@@ -689,6 +697,11 @@ const styles = StyleSheet.create({
     borderColor: SL.cardBorder,
     padding: 12,
     minHeight: 160,
+  },
+  splitCardStacked: {
+    flex: 0,
+    width: "100%",
+    minHeight: 0,
   },
   splitHeader: {
     flexDirection: "row",

@@ -26,6 +26,7 @@ import ProfileSeekingListCard from "./ProfileSeekingListCard";
 import BountyInfoTooltip from "./BountyInfoTooltip";
 import { isSeekingVisibilityBlocked } from "../utils/seekingModeration";
 import { seekingProfileItemCardFormStyles as formStyles, SEEKING_FORM_ACCENT, SEEKING_FORM_ACCENT_DARK } from "../utils/profileItemCardFormStyles";
+import { SL } from "../config/smartLinksTheme";
 import {
   PROFILE_COST_UNIT_OPTIONS,
   PROFILE_BOUNTY_TYPE_OPTIONS,
@@ -975,9 +976,24 @@ const SeekingSection = ({
             <ProfileSeekingListCard item={item} profileUid={profileUid} darkMode={darkMode} showActions={false} showModerationBanner={false} profileMatch={singleItemMode} />
           </View>
 
-          <View style={[formStyles.container, formStyles.containerAfterPreview, darkMode && formStyles.darkContainer]}>
+          <View
+            style={[
+              formStyles.container,
+              formStyles.containerAfterPreview,
+              darkMode && formStyles.darkContainer,
+              singleItemMode && styles.singleItemFormContainer,
+              singleItemMode && darkMode && styles.singleItemFormContainerDark,
+            ]}
+          >
           {!hideItemVisibilityToggle || !disableDelete ? (
-            <View style={[formStyles.titleBar, darkMode && formStyles.darkTitleBar]}>
+            <View
+              style={[
+                formStyles.titleBar,
+                darkMode && formStyles.darkTitleBar,
+                singleItemMode && styles.singleItemTitleBar,
+                singleItemMode && darkMode && styles.singleItemTitleBarDark,
+              ]}
+            >
               <Text style={[formStyles.titleText, darkMode && formStyles.darkTitleText]}>
                 {String(item.profile_wish_uid || "").trim() ? `Edit Seeking #${index + 1}` : "Add New Seeking"}
               </Text>
@@ -1693,6 +1709,23 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   previewLabelDark: { color: "#9ca3af" },
+  /** Match Profile Overview cards (e.g. My Interests) — white content on page bg. */
+  singleItemFormContainer: {
+    backgroundColor: SL.cardBg,
+    borderColor: SL.cardBorder,
+    borderWidth: 1,
+    borderRadius: 18,
+  },
+  singleItemFormContainerDark: {
+    backgroundColor: "#2d2d2d",
+    borderColor: "#404040",
+  },
+  singleItemTitleBar: {
+    backgroundColor: SL.blueSoft,
+  },
+  singleItemTitleBarDark: {
+    backgroundColor: "#1f2a38",
+  },
   formFooterButtons: {
     flexDirection: "row",
     justifyContent: "flex-end",

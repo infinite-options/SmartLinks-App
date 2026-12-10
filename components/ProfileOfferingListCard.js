@@ -117,11 +117,12 @@ const styles = StyleSheet.create({
     backgroundColor: "#2d2d2d",
   },
   cardProfile: {
-    backgroundColor: SL.pageBg,
+    backgroundColor: SL.cardBg,
     borderColor: SL.cardBorder,
+    borderRadius: 18,
   },
   cardProfileDark: {
-    backgroundColor: "#252525",
+    backgroundColor: "#2d2d2d",
     borderColor: "#404040",
   },
   topRow: {
