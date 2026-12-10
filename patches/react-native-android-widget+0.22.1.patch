@@ -1329,3 +1329,58 @@ index 1615823..b128b10 100644
      private ImageView.ScaleType getScaleType(String resizeMode) {
          switch (resizeMode) {
              case "cover":
+diff --git a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/oss/HeadlessJsTaskWorker.java b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/oss/HeadlessJsTaskWorker.java
+--- a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/oss/HeadlessJsTaskWorker.java
++++ b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/oss/HeadlessJsTaskWorker.java
+@@ -24,6 +24,7 @@
+ package com.reactnativeandroidwidget.oss;
+ 
+ import android.content.Context;
++import android.util.Log;
+ 
+ import androidx.annotation.NonNull;
+ import androidx.annotation.Nullable;
+@@ -72,9 +73,26 @@
+ 
+     protected void startTask(final HeadlessJsTaskConfig taskConfig) {
+         ReactHost reactHost = this.getReactHost();
++        if (reactHost == null) {
++            if (this.mCompleter != null) {
++                this.mCompleter.set(Result.failure());
++            }
++            return;
++        }
+         ReactContext reactContext = reactHost.getCurrentReactContext();
+ 
+         if (reactContext == null) {
++            // Starting React here while expo-dev-launcher is opening MainActivity crashes
++            // with "App react context shouldn't be created before". Wait until the app
++            // (or a later widget update) already has a context. Release builds have no
++            // dev launcher, so this check is a no-op there.
++            if (isDevLauncherActive()) {
++                Log.i("RNWidget", "Skipping headless React start while the Expo dev client owns startup");
++                if (this.mCompleter != null) {
++                    this.mCompleter.set(Result.success());
++                }
++                return;
++            }
+             reactHost.addReactInstanceEventListener(new ReactInstanceEventListener() {
+                 public void onReactContextInitialized(ReactContext reactContext) {
+                     HeadlessJsTaskWorker.this.invokeStartTask(reactContext, taskConfig);
+@@ -87,6 +105,16 @@
+         }
+     }
+ 
++    private static boolean isDevLauncherActive() {
++        try {
++            Class<?> controller = Class.forName("expo.modules.devlauncher.DevLauncherController");
++            Object initialized = controller.getMethod("wasInitialized").invoke(null);
++            return Boolean.TRUE.equals(initialized);
++        } catch (Throwable ignored) {
++            return false;
++        }
++    }
++
+     private void invokeStartTask(ReactContext reactContext, final HeadlessJsTaskConfig taskConfig) {
+         final HeadlessJsTaskContext headlessJsTaskContext = HeadlessJsTaskContext.getInstance(reactContext);
+         headlessJsTaskContext.addTaskEventListener(this);

@@ -3,20 +3,16 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Platform, 
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import PostHostCard from "../components/PostHostCard";
 import BottomNavBar from "../components/BottomNavBar";
 import SmartLinksBrandHeader from "../components/SmartLinksBrandHeader";
-import ProfileSectionItemImage from "../components/ProfileSectionItemImage";
-import OfferingCardDetails from "../components/OfferingCardDetails";
+import ExperienceOverviewCard, { SectionCartButton } from "../components/ExperienceOverviewCard";
+import ProfileCapabilityOfferingCard from "../components/ProfileCapabilityOfferingCard";
+import ProfileVisitorActions from "../components/ProfileVisitorActions";
 import AddToCartDetailsModal from "../components/AddToCartDetailsModal";
 import { useDarkMode } from "../contexts/DarkModeContext";
-import { resolveProfileItemImageUri } from "../utils/resolveProfileItemImageUri";
-import { recordOfferingMessageResponse } from "../utils/offeringMessageResponse";
-import { buildOfferingReplyContext } from "../utils/chatReplyContext";
-import DetailFlagButton, { detailActionRowStyle } from "../components/DetailFlagButton";
 import FlagOfferingModal from "../components/FlagOfferingModal";
-import OfferingModerationBanner from "../components/OfferingModerationBanner";
 import { useHeaderCart } from "../components/HeaderCartButton";
+import { SL } from "../config/smartLinksTheme";
 import {
   acknowledgeOfferingModeration,
   canAcknowledgeTakenDownOffering,
@@ -25,16 +21,16 @@ import {
   MODERATED_ACKNOWLEDGED,
   MODERATED_TAKEN_DOWN,
 } from "../utils/offeringModeration";
-import { expertiseCartPersistedFields, profileDataForCartModal } from "../utils/offeringCartUtils";
+import { expertiseCartPersistedFields } from "../utils/offeringCartUtils";
 import { upsertExpertiseCartItem } from "../utils/expertiseCartStorage";
 import FeedPostContext from "../components/FeedPostContext";
 import { recordPostView } from "../utils/feedPost";
-import PostOwnerStats from "../components/PostOwnerStats";
 
 const OfferingDetailScreenContent = ({ route, navigation }) => {
   const { expertiseData: initialExpertiseData, profileData, profile_uid, searchState, returnTo, profileState } = route.params || {};
   const { darkMode } = useDarkMode();
-  const { refreshCart, headerCartButton } = useHeaderCart(navigation, { returnTo: "Search", searchState });
+  const { cartCount, refreshCart, openCart, headerCartButton } = useHeaderCart(navigation, { returnTo: "Search", searchState });
+  const [sectionExpanded, setSectionExpanded] = useState(true);
   const [currentProfileUid, setCurrentProfileUid] = useState(null);
   const [showCartModal, setShowCartModal] = useState(false);
   const [showFlagModal, setShowFlagModal] = useState(false);
@@ -55,12 +51,14 @@ const OfferingDetailScreenContent = ({ route, navigation }) => {
   const offeringAcknowledged = moderatedState === MODERATED_ACKNOWLEDGED;
   const offeringModeratedBlocked = isOfferingModeratedBlocked(expertiseData);
   const canAcknowledge = isOwnExpertise && canAcknowledgeTakenDownOffering(expertiseData);
+  const offering = route.params?.offering || expertiseData;
   const offeringTitle = expertiseData?.title ? String(expertiseData.title).trim() : "";
-  const expertiseUid = String(expertiseData?.expertise_uid || expertiseData?.profile_expertise_uid || "").trim();
-  useEffect(() => { recordPostView("offering", expertiseUid, profile_uid); }, [expertiseUid, profile_uid]);  
-  const offeringImageUri = resolveProfileItemImageUri(expertiseData?.profile_expertise_image, profile_uid);
+  const expertiseUid = String(expertiseData?.expertise_uid || expertiseData?.profile_expertise_uid || offering?.profile_expertise_uid || "").trim();
+  useEffect(() => { recordPostView("offering", expertiseUid, profile_uid); }, [expertiseUid, profile_uid]);
 
-  const userForMiniCard = profileDataForCartModal(profileData);
+  const pageBg = darkMode ? "#1a1a1a" : "#D6E6FA";
+  const capabilityCardSurface = darkMode ? null : SL.pageBg;
+  const capabilitySoftSurface = darkMode ? null : SL.cardBg;
 
   const handleBack = () => {
     if (returnTo === "Profile" && profileState) {
@@ -73,27 +71,6 @@ const OfferingDetailScreenContent = ({ route, navigation }) => {
     } else {
       navigation.goBack();
     }
-  };
-
-  const handleMessagePress = async () => {
-    if (!profile_uid) return;
-    const offeringLabel = offeringTitle || "Offering";
-    const responderUid = (currentProfileUid || (await AsyncStorage.getItem("profile_uid")) || "").trim();
-    let expertiseResponseUid = null;
-    if (expertiseUid && responderUid && profile_uid !== responderUid) {
-      const recordResult = await recordOfferingMessageResponse(expertiseUid, responderUid);
-      expertiseResponseUid = recordResult?.expertise_response_uid || null;
-    }
-    navigation.navigate("Chat", {
-      other_uid: profile_uid,
-      other_name: [profileData?.firstName, profileData?.lastName].filter(Boolean).join(" ").trim() || "Chat",
-      other_image: profileData?.imageIsPublic && profileData?.image && String(profileData.image).trim() !== "" ? String(profileData.image) : null,
-      reply_context: buildOfferingReplyContext({
-        label: `Offering: ${offeringLabel}`,
-        profileExpertiseUid: expertiseUid,
-        expertiseResponseUid,
-      }),
-    });
   };
 
   const navigateAfterAcknowledge = () => {
@@ -220,70 +197,69 @@ const OfferingDetailScreenContent = ({ route, navigation }) => {
     }
   };
 
+  const cardOffering = {
+    ...(expertiseData || {}),
+    ...(offering || {}),
+    profile_expertise_moderated: expertiseData?.profile_expertise_moderated ?? offering?.profile_expertise_moderated,
+    moderation: expertiseData?.moderation ?? offering?.moderation,
+  };
+
   return (
-    <SafeAreaView style={[styles.pageContainer, darkMode && styles.darkPageContainer]}>
+    <View style={[styles.pageContainer, { backgroundColor: pageBg }]}>
       <SmartLinksBrandHeader screen='search' pageTitle='Offering' onBackPress={handleBack} rightButton={headerCartButton} />
 
-      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-        <TouchableOpacity
-          activeOpacity={0.7}
-          onPress={() => {
-            if (profile_uid) {
-              navigation.navigate("Profile", {
-                profile_uid,
-                returnTo: returnTo === "Profile" ? "OfferingDetail" : "OfferingDetail",
-                offeringDetailState: {
-                  expertiseData,
-                  profileData,
-                  profile_uid,
-                  searchState,
-                  returnTo,
-                  profileState,
-                },
-              });
-            }
-          }}
-        >
-          <PostHostCard user={userForMiniCard} subtitle='Offering' isOwn={isOwnExpertise} />
-        </TouchableOpacity>
+      <SafeAreaView edges={["left", "right", "bottom"]} style={[styles.safeArea, { backgroundColor: pageBg }]}>
+      <ScrollView style={styles.container} contentContainerStyle={[styles.content, { backgroundColor: pageBg }]}>
         {route.params?.feedItem ? <FeedPostContext item={route.params.feedItem} navigation={navigation} /> : null}
-        <PostOwnerStats kind='offering' uid={expertiseUid} ownerUid={profile_uid} />
 
-
-        <View
-          style={[
-            styles.card,
-            darkMode && styles.darkCard,
-            offeringTakenDown && (darkMode ? styles.darkTakenDownCard : styles.takenDownCard),
-          ]}
-        >
-          {isOwnExpertise && offeringModeratedBlocked ? <OfferingModerationBanner item={expertiseData} darkMode={darkMode} /> : null}
-
-          <Text style={[styles.cardTitle, darkMode && styles.darkCardTitle]}>Offering Description</Text>
-
-          <ProfileSectionItemImage
-            section='offering'
-            imageUri={offeringImageUri}
-            imageIsPublic={expertiseData?.profile_expertise_image_is_public}
-            size={180}
+        {!isOwnExpertise ? (
+          <ProfileVisitorActions
+            profile={profileData}
+            profileUid={profile_uid}
             darkMode={darkMode}
-            style={styles.heroImage}
-            resizeMode='cover'
+            returnTo='OfferingDetail'
+            navigation={navigation}
           />
+        ) : null}
 
-          {offeringTitle ? <Text style={[styles.offeringTitle, darkMode && styles.darkOfferingTitle]}>{offeringTitle}</Text> : null}
-
-          {expertiseData?.description ? <Text style={[styles.offeringDescription, darkMode && styles.darkOfferingDescription]}>{expertiseData.description}</Text> : null}
-
-          {expertiseData?.details ? (
-            <View style={styles.detailsContainer}>
-              <Text style={[styles.detailsTitle, darkMode && styles.darkDetailsTitle]}>Offering Details</Text>
-              <Text style={[styles.detailsText, darkMode && styles.darkDetailsText]}>{expertiseData.details}</Text>
-            </View>
-          ) : null}
-
-          <OfferingCardDetails offering={expertiseData} darkMode={darkMode} variant='detail' />
-        </View>
+        <ExperienceOverviewCard
+          title='Offering'
+          icon='briefcase'
+          iconColor={SL.green}
+          iconBg={SL.greenSoft}
+          expanded={sectionExpanded}
+          onToggle={() => setSectionExpanded((open) => !open)}
+          darkMode={darkMode}
+          headerRight={<SectionCartButton count={cartCount} onPress={openCart} darkMode={darkMode} />}
+        >
+          <ProfileCapabilityOfferingCard
+            exp={cardOffering}
+            profileUid={profile_uid}
+            profileData={profileData}
+            darkMode={darkMode}
+            isOwner={!!isOwnExpertise}
+            showVisitorActions={!isOwnExpertise}
+            cardSurface={capabilityCardSurface}
+            softSurface={capabilitySoftSurface}
+            navigation={navigation}
+            onAddToCart={() => setShowCartModal(true)}
+            onFlag={() => setShowFlagModal(true)}
+            onSales={(item) =>
+              navigation.navigate("Account", {
+                offeringSalesUid: item.profile_expertise_uid || item.expertise_uid,
+                offeringSalesToken: Date.now(),
+              })
+            }
+            onResponses={() =>
+              navigation.navigate("OfferingResponses", {
+                expertiseData,
+                profileData,
+                profile_uid,
+                profileState,
+              })
+            }
+          />
+        </ExperienceOverviewCard>
 
         {isOwnExpertise || offeringModeratedBlocked ? (
           <View style={styles.ownerActionsBlock}>
@@ -326,33 +302,7 @@ const OfferingDetailScreenContent = ({ route, navigation }) => {
               </View>
             ) : null}
           </View>
-        ) : (
-          <View style={detailActionRowStyle}>
-            <TouchableOpacity
-              style={[styles.actionButton, styles.messageButton, darkMode && styles.darkMessageButton, !profile_uid && styles.actionDisabled]}
-              onPress={handleMessagePress}
-              disabled={!profile_uid}
-              activeOpacity={0.85}
-            >
-              <Ionicons name='chatbubble-ellipses-outline' size={17} color='#fff' style={styles.actionIcon} />
-              <Text style={styles.actionButtonText} numberOfLines={1}>
-                Messaging
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.actionButton, styles.cartButton, darkMode && styles.darkCartButton, !expertiseUid && styles.actionDisabled]}
-              onPress={() => setShowCartModal(true)}
-              disabled={!expertiseUid}
-              activeOpacity={0.85}
-            >
-              <Ionicons name='cart-outline' size={20} color='#fff' style={styles.actionIcon} />
-              <Text style={styles.actionButtonText} numberOfLines={1}>
-                Add to Cart
-              </Text>
-            </TouchableOpacity>
-            <DetailFlagButton onPress={() => setShowFlagModal(true)} disabled={!expertiseUid} />
-          </View>
-        )}
+        ) : null}
         {!isOwnExpertise && (expertiseData?.profile_expertise_has_skedul || expertiseData?.profile_expertise_skedul_url) ? (
           <View style={styles.bookingNote}>
             <Ionicons name='calendar-outline' size={16} color={darkMode ? "#9cc4f0" : "#4A90E2"} style={styles.actionIcon} />
@@ -362,6 +312,9 @@ const OfferingDetailScreenContent = ({ route, navigation }) => {
           </View>
         ) : null}
       </ScrollView>
+
+      <BottomNavBar navigation={navigation} />
+      </SafeAreaView>
 
       <AddToCartDetailsModal
         show={showCartModal}
@@ -378,9 +331,7 @@ const OfferingDetailScreenContent = ({ route, navigation }) => {
         targetUid={expertiseUid}
         offeringTitle={offeringTitle}
       />
-
-      <BottomNavBar navigation={navigation} />
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -391,11 +342,12 @@ export default function OfferingDetailScreen({ route, navigation }) {
 const styles = StyleSheet.create({
   pageContainer: {
     flex: 1,
-    backgroundColor: "#F5F5F5",
+  },
+  safeArea: {
+    flex: 1,
   },
   container: {
     flex: 1,
-    backgroundColor: "#F5F5F5",
   },
   content: {
     padding: 20,

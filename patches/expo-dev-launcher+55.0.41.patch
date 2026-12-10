@@ -1,0 +1,137 @@
+diff --git a/node_modules/expo-dev-launcher/android/src/debug/java/expo/modules/devlauncher/DevLauncherController.kt b/node_modules/expo-dev-launcher/android/src/debug/java/expo/modules/devlauncher/DevLauncherController.kt
+index 30b5300..0e4b7a0 100644
+--- a/node_modules/expo-dev-launcher/android/src/debug/java/expo/modules/devlauncher/DevLauncherController.kt
++++ b/node_modules/expo-dev-launcher/android/src/debug/java/expo/modules/devlauncher/DevLauncherController.kt
+@@ -100,6 +100,10 @@ class DevLauncherController private constructor(
+ 
+   private var appIsLoading = false
+ 
++  /** True while loadApp/loadEmbeddedBundle is between clearing the host and the new activity taking it. */
++  val isLoadingApp: Boolean
++    get() = synchronized(this) { appIsLoading }
++
+   private val _isLoadingToBundler = mutableStateOf(false)
+   val isLoadingToBundler: State<Boolean>
+     get() = _isLoadingToBundler
+@@ -181,6 +185,11 @@ class DevLauncherController private constructor(
+         mode = Mode.LAUNCHER
+         manifest = null
+         manifestURL = null
++        // launch() returning false never reaches onAppLoaded, so clear the flag here.
++        // Otherwise every later loadApp/reload is ignored because appIsLoading stays true.
++        synchronized(this) {
++          appIsLoading = false
++        }
+       }
+     } catch (e: Exception) {
+       synchronized(this) {
+diff --git a/node_modules/expo-dev-launcher/android/src/debug/java/expo/modules/devlauncher/launcher/loaders/DevLauncherAppLoader.kt b/node_modules/expo-dev-launcher/android/src/debug/java/expo/modules/devlauncher/launcher/loaders/DevLauncherAppLoader.kt
+--- a/node_modules/expo-dev-launcher/android/src/debug/java/expo/modules/devlauncher/launcher/loaders/DevLauncherAppLoader.kt	2026-12-10 08:27:04
++++ b/node_modules/expo-dev-launcher/android/src/debug/java/expo/modules/devlauncher/launcher/loaders/DevLauncherAppLoader.kt
+@@ -2,6 +2,7 @@
+ 
+ import android.content.Context
+ import android.content.Intent
++import android.util.Log
+ import androidx.lifecycle.DefaultLifecycleObserver
+ import androidx.lifecycle.LifecycleOwner
+ import com.facebook.react.ReactActivity
+@@ -46,27 +47,55 @@
+     return { activity ->
+       onDelegateWillBeCreated(activity)
+ 
+-      require(appHost.currentReactContext == null) { "App react context shouldn't be created before." }
+-      appHost.addReactInstanceEventListener(object : ReactInstanceEventListener {
+-        override fun onReactContextInitialized(context: ReactContext) {
+-          if (reactContextWasInitialized) {
+-            return
+-          }
+-
+-          controller.onAppLoaded(context)
+-          onReactContext(context)
+-          appHost.removeReactInstanceEventListener(this)
++      // A headless task (Android widget) or a reload can create the React context
++      // while the launcher is still fetching the manifest. Throwing here kills
++      // MainActivity. Take the existing context instead.
++      val existingContext = appHost.currentReactContext
++      if (existingContext != null) {
++        Log.w(
++          "DevLauncher",
++          "React context already existed before the activity started. Using it instead of crashing."
++        )
++        if (!reactContextWasInitialized) {
+           reactContextWasInitialized = true
+-          continuation!!.resume(true)
++          val adoptExistingContext = Runnable {
++            controller.onAppLoaded(existingContext)
++            try {
++              onReactContext(existingContext)
++            } catch (e: Exception) {
++              Log.w("DevLauncher", "Failed to adopt an existing React context", e)
++            }
++            continuation?.resume(true)
++          }
++          // Post so this does not re-enter loadApp from inside Activity.onCreate.
++          try {
++            activity.window.decorView.post(adoptExistingContext)
++          } catch (e: Exception) {
++            adoptExistingContext.run()
++          }
+         }
+-      })
++      } else {
++        appHost.addReactInstanceEventListener(object : ReactInstanceEventListener {
++          override fun onReactContextInitialized(context: ReactContext) {
++            if (reactContextWasInitialized) {
++              return
++            }
+ 
+-      activity.lifecycle.addObserver(object : DefaultLifecycleObserver {
+-        override fun onCreate(owner: LifecycleOwner) {
+-          super.onCreate(owner)
+-          activity.lifecycle.removeObserver(this)
+-        }
+-      })
++            controller.onAppLoaded(context)
++            onReactContext(context)
++            appHost.removeReactInstanceEventListener(this)
++            reactContextWasInitialized = true
++            continuation!!.resume(true)
++          }
++        })
++
++        activity.lifecycle.addObserver(object : DefaultLifecycleObserver {
++          override fun onCreate(owner: LifecycleOwner) {
++            super.onCreate(owner)
++            activity.lifecycle.removeObserver(this)
++          }
++        })
++      }
+     }
+   }
+ 
+diff --git a/node_modules/expo-dev-launcher/android/src/debug/java/expo/modules/devlauncher/react/DevLauncherBridgelessDevSupportManager.kt b/node_modules/expo-dev-launcher/android/src/debug/java/expo/modules/devlauncher/react/DevLauncherBridgelessDevSupportManager.kt
+index 447a4d2..69f26c4 100644
+--- a/node_modules/expo-dev-launcher/android/src/debug/java/expo/modules/devlauncher/react/DevLauncherBridgelessDevSupportManager.kt
++++ b/node_modules/expo-dev-launcher/android/src/debug/java/expo/modules/devlauncher/react/DevLauncherBridgelessDevSupportManager.kt
+@@ -77,6 +77,20 @@ class DevLauncherBridgelessDevSupportManager(
+     super.startInspector()
+   }
+ 
++  override fun handleReloadJS() {
++    // A reload that lands while loadApp is opening MainActivity calls ReactHost.reload(),
++    // which creates a React context the activity then rejects
++    // ("App react context shouldn't be created before"). The activity loads the
++    // latest bundle itself, so this reload is redundant.
++    // Read the controller here: this manager is constructed before nullableInstance is set.
++    if (DevLauncherController.nullableInstance?.isLoadingApp == true) {
++      Log.i("DevLauncher", "Ignoring reload while the dev launcher is loading the app")
++      hideRedboxDialog()
++      return
++    }
++    super.handleReloadJS()
++  }
++
+   companion object {
+     fun getDevHelperInternalFieldName() = "reactInstanceDevHelper"
+   }

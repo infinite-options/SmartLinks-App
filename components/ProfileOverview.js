@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Linking, Image } from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Linking, Image, Platform, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { SL } from "../config/smartLinksTheme";
 import { sanitizeText } from "../utils/textSanitizer";
@@ -82,9 +82,9 @@ function SectionAddButton({ onPress, label }) {
   );
 }
 
-function SectionTitle({ title, titleStyle, numberOfLines, onAdd, addLabel }) {
+function SectionTitle({ title, titleStyle, numberOfLines, onAdd, addLabel, style }) {
   return (
-    <View style={styles.sectionTitleRow}>
+    <View style={[styles.sectionTitleRow, style]}>
       <Text style={titleStyle} numberOfLines={numberOfLines}>
         {title}
       </Text>
@@ -93,9 +93,9 @@ function SectionTitle({ title, titleStyle, numberOfLines, onAdd, addLabel }) {
   );
 }
 
-function ChecklistCard({ title, icon, iconColor, softBg, items, emptyText, checkColor, onItemPress, onAdd, addLabel }) {
+function ChecklistCard({ title, icon, iconColor, softBg, items, emptyText, checkColor, onItemPress, onAdd, addLabel, fullWidth }) {
   return (
-    <View style={styles.splitCard}>
+    <View style={[styles.splitCard, fullWidth && styles.splitCardStacked]}>
       <View style={styles.splitHeader}>
         <View style={[styles.splitIconWrap, { backgroundColor: softBg }]}>
           <Ionicons name={icon} size={16} color={iconColor} />
@@ -106,6 +106,7 @@ function ChecklistCard({ title, icon, iconColor, softBg, items, emptyText, check
           numberOfLines={2}
           onAdd={onAdd}
           addLabel={addLabel || `Edit ${title}`}
+          style={styles.splitTitleSlot}
         />
       </View>
       {items.length === 0 ? (
@@ -197,6 +198,9 @@ export default function ProfileOverview({
   const bioPreview = aboutExpanded || shortBio.length <= 160 ? shortBio : `${shortBio.slice(0, 160).trim()}…`;
   const profileFirstName = sanitizeText(user?.firstName || user?.first_name || "").trim();
   const aboutCardTitle = isCurrentUserProfile || !profileFirstName ? "About Me" : `About ${profileFirstName}`;
+  const { width: windowWidth } = useWindowDimensions();
+  // Phones, and any window under 600px, stack the boxes so each uses the full width.
+  const offerNeedStacked = Platform.OS !== "web" || windowWidth < 600;
   const offerCardTitle = isCurrentUserProfile || !profileFirstName ? "What I Can Offer" : `What ${profileFirstName} Can Offer`;
   const needCardTitle = isCurrentUserProfile || !profileFirstName ? "What I Need" : `What ${profileFirstName} Needs`;
   const possessive = profileFirstName ? (profileFirstName.endsWith("s") || profileFirstName.endsWith("S") ? `${profileFirstName}'` : `${profileFirstName}'s`) : "";
@@ -391,8 +395,8 @@ export default function ProfileOverview({
             ) : null}
           </View>
 
-          {/* Offer / Need */}
-          <View style={styles.splitRow}>
+          {/* Offer / Need — stacked on phones and windows under 600px; side by side when wider. */}
+          <View style={[styles.splitRow, offerNeedStacked && styles.splitRowStacked]}>
             <ChecklistCard
               title={offerCardTitle}
               icon='briefcase'
@@ -404,6 +408,7 @@ export default function ProfileOverview({
               onAdd={canEditSections ? () => onEditSection("capabilities") : undefined}
               addLabel='Add Offering'
               emptyText={isCurrentUserProfile ? "Tap + to add an offering." : "Nothing listed."}
+              fullWidth={offerNeedStacked}
             />
             <ChecklistCard
               title={needCardTitle}
@@ -416,6 +421,7 @@ export default function ProfileOverview({
               onAdd={canEditSections ? () => onEditSection("seeking") : undefined}
               addLabel='Add Need'
               emptyText={isCurrentUserProfile ? "Tap + to add a need." : "Nothing listed."}
+              fullWidth={offerNeedStacked}
             />
           </View>
 
@@ -679,10 +685,19 @@ const styles = StyleSheet.create({
   },
   splitRow: {
     flexDirection: "row",
+    flexWrap: "nowrap",
+    alignItems: "stretch",
+    width: "100%",
     gap: 10,
   },
+  splitRowStacked: {
+    flexDirection: "column",
+  },
   splitCard: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
+    minWidth: 0,
     backgroundColor: SL.cardBg,
     borderRadius: 18,
     borderWidth: 1,
@@ -690,11 +705,18 @@ const styles = StyleSheet.create({
     padding: 12,
     minHeight: 160,
   },
+  splitCardStacked: {
+    flexBasis: "auto",
+    flexGrow: 0,
+    width: "100%",
+    alignSelf: "stretch",
+  },
   splitHeader: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     marginBottom: 10,
+    minWidth: 0,
   },
   splitIconWrap: {
     width: 28,
@@ -703,8 +725,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  splitTitleSlot: {
+    flex: 1,
+    minWidth: 0,
+  },
   splitTitle: {
     flexShrink: 1,
+    minWidth: 0,
     fontSize: 15,
     fontWeight: "800",
     color: SL.textPrimary,
@@ -717,6 +744,7 @@ const styles = StyleSheet.create({
   },
   checkText: {
     flex: 1,
+    minWidth: 0,
     fontSize: 15,
     lineHeight: 22,
     color: SL.textSecondary,

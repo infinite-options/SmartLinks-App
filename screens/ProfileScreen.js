@@ -23,14 +23,15 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 // import axios from 'axios';
 import SeekingCardDetails from "../components/SeekingCardDetails";
-import OfferingCardDetails from "../components/OfferingCardDetails";
 import PostOwnerStats from "../components/PostOwnerStats";
 import MiniCard from "../components/MiniCard";
-import ConnectionPathChain from "../components/ConnectionPathChain";
 import { mapBusinessToMiniCard } from "../utils/mapBusinessToMiniCard";
 import BottomNavBar from "../components/BottomNavBar";
 import SmartLinksBrandHeader from "../components/SmartLinksBrandHeader";
 import ProfileOverview from "../components/ProfileOverview";
+import ExperienceOverviewCard, { SectionCartButton, experienceOverviewStyles } from "../components/ExperienceOverviewCard";
+import ProfileCapabilityOfferingCard from "../components/ProfileCapabilityOfferingCard";
+import ProfileVisitorActions from "../components/ProfileVisitorActions";
 import { SL, getScreenTheme } from "../config/smartLinksTheme";
 import { decodeSocialLinkKey } from "../utils/socialLinksCodec";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -74,9 +75,9 @@ import ProfileSectionItemImage from "../components/ProfileSectionItemImage";
 import ProfileItemEditIcon from "../components/ProfileItemEditIcon";
 import ReviewImageStrip from "../components/ReviewImageStrip";
 import { formatExpertiseModeForDisplay, getExpertiseModeIoniconNames } from "../utils/expertiseMode";
-import { resolveAudienceLevel, resolveVisibilityLevel } from "../components/ConnectionVisibilityPicker";
-import { recordOfferingMessageResponse } from "../utils/offeringMessageResponse";
-import { buildOfferingReplyContext, buildSeekingReplyContext } from "../utils/chatReplyContext";
+import { resolveAudienceLevel, resolveVisibilityLevel, visibilityValueToAudience } from "../components/ConnectionVisibilityPicker";
+import ReorderArrows from "../components/ReorderArrows";
+import { buildSeekingReplyContext } from "../utils/chatReplyContext";
 import FeedbackPopup from "../components/FeedbackPopup";
 import AddToCartDetailsModal from "../components/AddToCartDetailsModal";
 import { useHeaderCart } from "../components/HeaderCartButton";
@@ -102,14 +103,14 @@ import {
   MODERATED_TAKEN_DOWN,
   normalizeOfferingModeration,
 } from "../utils/offeringModeration";
-import { buildOfferingCardModel } from "../utils/offeringResubmission";
+import { buildOfferingCardModel, mapOfferingFormToPayload } from "../utils/offeringResubmission";
 import {
   canSeekingBeEdited,
   getSeekingModeratedState,
   isSeekingModeratedBlocked,
   normalizeSeekingModeration,
 } from "../utils/seekingModeration";
-import { pickSeekingListingCommerceFields } from "../utils/wishResubmission";
+import { mapProfileWishToFormItem, mapWishFormToPayload, pickSeekingListingCommerceFields } from "../utils/wishResubmission";
 import {
   buildProfileModerationItem,
   getProfileModerationStatusLabel,
@@ -331,50 +332,29 @@ function isProfileOfferingVisible(exp, isCurrentUserProfile) {
   return isCurrentUserProfile ? exp.isPublic || isOfferingModeratedBlocked(exp) : exp.isPublic;
 }
 
-/** Profile tab section in the Experience card format. Collapse stays on the right. */
-function ExperienceOverviewCard({ title, icon, iconColor, iconBg, expanded, onToggle, onAdd, addLabel, darkMode, headerRight = null, children }) {
-  return (
-    <View style={[styles.expOverviewCard, darkMode && styles.expOverviewCardDark]}>
-      <View style={[styles.expOverviewHeader, expanded && styles.expOverviewHeaderOpen]}>
-        <View style={[styles.expOverviewIcon, { backgroundColor: iconBg }]}>
-          <Ionicons name={icon} size={16} color={iconColor} />
-        </View>
-        <View style={styles.expOverviewTitleRow}>
-          <TouchableOpacity onPress={onToggle} activeOpacity={0.7} style={styles.expOverviewTitleHit} accessibilityRole='button' accessibilityLabel={expanded ? `Collapse ${title}` : `Expand ${title}`}>
-            <Text style={[styles.expOverviewTitle, darkMode && styles.expOverviewTitleDark]} numberOfLines={2}>
-              {title}
-            </Text>
-          </TouchableOpacity>
-          {typeof onAdd === "function" ? (
-            <TouchableOpacity
-              onPress={onAdd}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              accessibilityRole='button'
-              accessibilityLabel={addLabel || `Edit ${title}`}
-              activeOpacity={0.7}
-              style={styles.expOverviewAddHit}
-            >
-              <Text style={styles.expOverviewAddPlus}>+</Text>
-            </TouchableOpacity>
-          ) : null}
-        </View>
-        <View style={styles.expOverviewHeaderSpacer} />
-        {headerRight}
-        <TouchableOpacity
-          onPress={onToggle}
-          activeOpacity={0.7}
-          accessibilityRole='button'
-          accessibilityLabel={expanded ? `Collapse ${title}` : `Expand ${title}`}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={20} color={darkMode ? "#cccccc" : SL.textMuted} />
-        </TouchableOpacity>
-      </View>
-      {expanded ? children : null}
-    </View>
-  );
+function isProfileSeekingVisible(wish, isCurrentUserProfile) {
+  if (getSeekingModeratedState(wish) === MODERATED_ACKNOWLEDGED) return false;
+  if (isWishEnded(wish)) return false;
+  return isCurrentUserProfile ? wish.isPublic || isSeekingModeratedBlocked(wish) : wish.isPublic;
 }
 
+/** Swap two visible rows inside the full saved list (hidden rows stay put). */
+function swapVisibleItems(fullList, visibleList, idKey, fromVisibleIndex, toVisibleIndex) {
+  if (!Array.isArray(fullList) || !Array.isArray(visibleList)) return fullList;
+  if (toVisibleIndex < 0 || toVisibleIndex >= visibleList.length || fromVisibleIndex === toVisibleIndex) return fullList;
+  const idOf = (item) => String(item?.[idKey] || "").trim();
+  const fromId = idOf(visibleList[fromVisibleIndex]);
+  const toId = idOf(visibleList[toVisibleIndex]);
+  if (!fromId || !toId) return fullList;
+  const from = fullList.findIndex((item) => idOf(item) === fromId);
+  const to = fullList.findIndex((item) => idOf(item) === toId);
+  if (from < 0 || to < 0 || from === to) return fullList;
+  const next = [...fullList];
+  [next[from], next[to]] = [next[to], next[from]];
+  return next;
+}
+
+/** Profile tab section in the Experience card format. Collapse stays on the right. */
 function ProfileSectionEmpty({ darkMode, children }) {
   return <Text style={[styles.expOverviewEmpty, darkMode && styles.expOverviewEmptyDark]}>{children}</Text>;
 }
@@ -490,6 +470,7 @@ const ProfileScreen = ({ route, navigation }) => {
   const [level1ConnectionCount, setLevel1ConnectionCount] = useState(null);
   const scrollViewRef = useRef(null);
   const offeringCardRefs = useRef({});
+  const reorderBusyRef = useRef(false);
   const focusOfferingHandledRef = useRef("");
 
   // Review search modal
@@ -2233,6 +2214,7 @@ const ProfileScreen = ({ route, navigation }) => {
     }
     navigation.navigate("OfferingDetail", {
       expertiseData: expertiseDataForCartModal(exp, profileUID),
+      offering: exp,
       profileData: profileDataForCartModal(user),
       profile_uid: profileUID,
       returnTo: "Profile",
@@ -2416,6 +2398,65 @@ const ProfileScreen = ({ route, navigation }) => {
     ]);
   };
 
+  const saveProfileListOrder = async ({ listKey, audienceKey, audienceValue, payloadKey, nextList, toPayload }) => {
+    if (reorderBusyRef.current || !profileUID) return false;
+    reorderBusyRef.current = true;
+    const previous = user?.[listKey];
+    setUser((prev) => (prev ? { ...prev, [listKey]: nextList } : prev));
+    try {
+      const payload = new FormData();
+      payload.append("profile_uid", String(profileUID).trim());
+      payload.append(audienceKey, JSON.stringify(visibilityValueToAudience(audienceValue || "everyone")));
+      payload.append(payloadKey, JSON.stringify(toPayload(nextList)));
+      const response = await fetch(`${ProfileScreenAPI}?profile_uid=${encodeURIComponent(String(profileUID).trim())}`, {
+        method: "PUT",
+        body: payload,
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error(`Reorder failed (${response.status})`);
+      fetchUserData(profileUID);
+      return true;
+    } catch (error) {
+      console.warn(`[ProfileScreen] reorder ${listKey} failed:`, error);
+      setUser((prev) => (prev ? { ...prev, [listKey]: previous } : prev));
+      Alert.alert("Error", "Could not save the new order. Please try again.");
+      return false;
+    } finally {
+      reorderBusyRef.current = false;
+    }
+  };
+
+  const moveDisplayedOffering = (visibleOfferings, from, to) => {
+    const next = swapVisibleItems(user?.expertise || [], visibleOfferings, "profile_expertise_uid", from, to);
+    if (next === user?.expertise) return;
+    const moderatedUids = new Set((next || []).filter((item) => isOfferingModeratedBlocked(item)).map((item) => item.profile_expertise_uid).filter(Boolean));
+    saveProfileListOrder({
+      listKey: "expertise",
+      audienceKey: "profile_personal_expertise_audience",
+      audienceValue: user?.expertiseVisibility,
+      payloadKey: "expertise_info",
+      nextList: next,
+      toPayload: (list) => list.filter((item) => !item.profile_expertise_uid || !moderatedUids.has(item.profile_expertise_uid)).map(mapOfferingFormToPayload),
+    });
+  };
+
+  const moveDisplayedSeeking = (visibleWishes, from, to) => {
+    const next = swapVisibleItems(user?.wishes || [], visibleWishes, "profile_wish_uid", from, to);
+    if (next === user?.wishes) return;
+    const moderatedUids = new Set((next || []).filter((item) => isSeekingModeratedBlocked(item)).map((item) => item.profile_wish_uid).filter(Boolean));
+    saveProfileListOrder({
+      listKey: "wishes",
+      audienceKey: "profile_personal_wishes_audience",
+      audienceValue: user?.wishesVisibility,
+      payloadKey: "wishes_info",
+      nextList: next,
+      toPayload: (list) =>
+        list
+          .filter((item) => !item.profile_wish_uid || !moderatedUids.has(item.profile_wish_uid))
+          .map((item) => mapWishFormToPayload(mapProfileWishToFormItem(item, profileUID))),
+    });
+  };
+
   const deleteExperienceFromProfile = (experienceUid, title) => {
     const uid = String(experienceUid || "").trim();
     if (!uid || !isCurrentUserProfile) return;
@@ -2486,13 +2527,6 @@ const ProfileScreen = ({ route, navigation }) => {
         },
       },
     ]);
-  };
-
-  const guestAuthParams = {
-    ...(profileUID || routeProfileUID ? { profile_uid: profileUID || routeProfileUID } : {}),
-    ...(routePersonalUrl || user?.profilePersonalUrl ? { profile_personal_url: routePersonalUrl || user.profilePersonalUrl } : {}),
-    returnToPublicProfile: true,
-    referralProfileUid: profileUID || routeProfileUID || undefined,
   };
 
   // Profile palette: page uses Edit Profile section-header blue; soft boxes/pills use the former page blue; lines match the page.
@@ -2840,108 +2874,23 @@ const ProfileScreen = ({ route, navigation }) => {
             softLineColor={profileLineColor}
             tabHasContent={profileTabHasContent}
             belowTabs={
-              <View style={styles.profileBelowTabs}>
-                {/* Referral-tree connection chain: you → … → them (max 5 avatars) — hidden for guests */}
-                {!isGuestViewer && viewingOtherProfile && viewerProfileUid && user ? (
-                  <ConnectionPathChain
-                    viewerUid={viewerProfileUid}
-                    visitedUid={routeProfileUID || profileUID}
-                    visitedFirstName={user.firstName}
-                    visitedLastName={user.lastName}
-                    visitedProfileImage={user.profileImage}
-                    visitedImageIsPublic={user.imageIsPublic}
-                    visitedPersonalPath={user.profilePersonalPath}
-                    returnTo={returnTo || "Profile"}
-                    style={styles.profileConnectionPath}
-                  />
-                ) : null}
-
-                {/* Guest CTA: Sign Up / Login — same pill height/style as Connect / Message, width hugs content */}
-                {isGuestViewer && viewingOtherProfile ? (
-                  <View style={[styles.profileActionsRow, styles.profileActionsRowTight, styles.guestAuthActionsRow]}>
-                    <TouchableOpacity
-                      style={[styles.guestAuthButtonPill, { backgroundColor: getHeaderColors("profileView").backgroundColor }]}
-                      activeOpacity={0.85}
-                      onPress={() => navigation.navigate("SignUp", guestAuthParams)}
-                      accessibilityRole='button'
-                      accessibilityLabel='Sign up for SmartLinks360'
-                    >
-                      <Ionicons name='person-add-outline' size={14} color='#fff' style={styles.profileActionButtonIcon} />
-                      <Text style={styles.guestAuthButtonText}>Sign up for SmartLinks360</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={[styles.guestAuthButtonPill, { backgroundColor: "#AF52DE" }]}
-                      activeOpacity={0.8}
-                      onPress={() => navigation.navigate("Login", guestAuthParams)}
-                      accessibilityRole='button'
-                      accessibilityLabel='Login to SmartLinks360'
-                    >
-                      <Ionicons name='log-in-outline' size={14} color='#fff' style={styles.profileActionButtonIcon} />
-                      <Text style={styles.guestAuthButtonText}>Login to SmartLinks360</Text>
-                    </TouchableOpacity>
-                  </View>
-                ) : null}
-
-                {/* Add / View Connection + Message — only when a logged-in user views someone else's profile */}
-                {!isGuestViewer &&
-                  viewingOtherProfile &&
-                  (() => {
-                    const relTypeTrim = relationshipType ? String(relationshipType).trim() : "";
-                    const hasAssignedRelationship = (existingRelationship && existingRelationship.circle_uid) || (!!relTypeTrim && relTypeTrim !== "." && relTypeTrim !== "null");
-                    const connectionLabel = hasAssignedRelationship ? "View Connection" : "Add Connection";
-                    const profileViewColors = getHeaderColors("profileView");
-                    const connectionBtnBg = darkMode ? profileViewColors.darkModeBackgroundColor : profileViewColors.backgroundColor;
-                    const openConnectionPopup = () => {
-                      openConnectWithMe();
-                    };
-                    return (
-                      <View style={[styles.profileActionsRow, styles.profileActionsRowTight]}>
-                        <TouchableOpacity
-                          style={[styles.profileActionButtonPill, { backgroundColor: connectionBtnBg }]}
-                          activeOpacity={0.85}
-                          onPress={openConnectionPopup}
-                          accessibilityRole='button'
-                          accessibilityLabel={connectionLabel}
-                        >
-                          <Ionicons name={hasAssignedRelationship ? "eye-outline" : "person-add-outline"} size={14} color='#fff' style={styles.profileActionButtonIcon} />
-                          <Text style={styles.connectionActionButtonText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
-                            {hasAssignedRelationship ? "View" : "Connect"}
-                          </Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={[styles.chatButton, styles.profileActionButtonPill]}
-                          activeOpacity={0.8}
-                          onPress={() =>
-                            navigation.navigate("Chat", {
-                              other_uid: routeProfileUID || profileUID,
-                              other_name: `${user.firstName} ${user.lastName}`.trim() || (user.emailIsPublic ? String(user.email || "").trim() : "") || "Chat",
-                              other_image: user.profileImage && user.imageIsPublic ? user.profileImage : null,
-                            })
-                          }
-                          accessibilityRole='button'
-                          accessibilityLabel='Message'
-                        >
-                          <Ionicons name='chatbubble-ellipses-outline' size={14} color='#fff' style={styles.profileActionButtonIcon} />
-                          <Text style={styles.chatButtonText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
-                            Message
-                          </Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={[styles.profileActionButtonPill, { backgroundColor: "#B71C1C" }]}
-                          activeOpacity={0.85}
-                          onPress={() => setShowFlagProfileModal(true)}
-                          accessibilityRole='button'
-                          accessibilityLabel='Report profile'
-                        >
-                          <Ionicons name='flag-outline' size={14} color='#fff' style={styles.profileActionButtonIcon} />
-                          <Text style={styles.connectionActionButtonText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
-                            Report
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
-                    );
-                  })()}
-              </View>
+              viewingOtherProfile ? (
+                <ProfileVisitorActions
+                  profile={user}
+                  profileUid={routeProfileUID || profileUID}
+                  darkMode={darkMode}
+                  isGuest={isGuestViewer}
+                  viewerUid={viewerProfileUid}
+                  existingRelationship={existingRelationship}
+                  relationshipType={relationshipType}
+                  circleUid={circleUid}
+                  onViewConnection={openConnectWithMe}
+                  onReport={() => setShowFlagProfileModal(true)}
+                  personalUrl={routePersonalUrl || user?.profilePersonalUrl || ""}
+                  returnTo={returnTo || "Profile"}
+                  navigation={navigation}
+                />
+              ) : null
             }
           />
           <ResumeQuickLook url={resumeQuickLookUrl} file={overviewResume} onClose={() => setResumeQuickLookUrl(null)} darkMode={darkMode} />
@@ -2960,22 +2909,7 @@ const ProfileScreen = ({ route, navigation }) => {
               onAdd={isCurrentUserProfile ? openNewEditCapability : undefined}
               addLabel='Add Offering'
               darkMode={darkMode}
-              headerRight={
-                <TouchableOpacity
-                  style={styles.offeringCartButton}
-                  onPress={openOfferingCart}
-                  accessibilityRole='button'
-                  accessibilityLabel='Go to checkout'
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Ionicons name='cart-outline' size={20} color={darkMode ? "#e8e8e8" : SL.textPrimary} style={{ transform: [{ scaleX: -1 }] }} />
-                  {offeringCartCount > 0 ? (
-                    <View style={styles.offeringCartBadge}>
-                      <Text style={styles.offeringCartBadgeText}>{offeringCartCount}</Text>
-                    </View>
-                  ) : null}
-                </TouchableOpacity>
-              }
+              headerRight={<SectionCartButton count={offeringCartCount} onPress={openOfferingCart} darkMode={darkMode} />}
             >
               {user.expertise && user.expertise.filter((exp) => isProfileOfferingVisible(exp, isCurrentUserProfile)).length > 0 ? (
                   user.expertise
@@ -2988,235 +2922,66 @@ const ProfileScreen = ({ route, navigation }) => {
                       if (bUid === focusOfferingUid) return 1;
                       return 0;
                     })
-                    .map((exp, index) => {
+                    .map((exp, index, visibleOfferings) => {
                       const offeringUid = String(exp.profile_expertise_uid || "").trim();
-                      const expImageUri = resolveProfileItemImageUri(exp.profile_expertise_image, profileUID);
-                      const offeringModeratedBlocked = isOfferingModeratedBlocked(exp);
-                      const offeringTakenDown = getOfferingModeratedState(exp) === MODERATED_TAKEN_DOWN;
                       const openOfferingDetail = () => {
                         navigation.navigate("OfferingDetail", {
                           expertiseData: expertiseDataForCartModal(exp, profileUID),
+                          offering: exp,
                           profileData: profileDataForCartModal(user),
                           profile_uid: profileUID,
                           returnTo: "Profile",
                           profileState: { profile_uid: profileUID, returnTo, searchState },
                         });
                       };
-                      const findSeekersBtn =
-                        isCurrentUserProfile && !offeringModeratedBlocked ? (
-                          <TouchableOpacity
-                            style={[styles.profileMatchButton, styles.profileMatchButtonInOwnerRow, darkMode && styles.darkProfileMatchButton]}
-                            activeOpacity={0.75}
-                            onPress={() =>
-                              setFindSeekersOffering({
-                                title: sanitizeText(exp.name) || sanitizeText(exp.profile_expertise_title) || "",
-                              })
-                            }
-                            accessibilityRole='button'
-                            accessibilityLabel='Find people seeking this offering'
-                          >
-                            <Ionicons name='people-outline' size={14} color={darkMode ? "#e8d4ff" : "#5B2C8A"} style={{ marginRight: 5 }} />
-                            <Text style={[styles.profileMatchButtonText, darkMode && styles.darkProfileMatchButtonText]}>Find seekers</Text>
-                          </TouchableOpacity>
-                        ) : null;
-                      const offeringBody = (
-                        <>
-                          {isCurrentUserProfile && offeringModeratedBlocked ? <OfferingModerationBanner item={exp} darkMode={darkMode} /> : null}
-                          <View style={{ flexDirection: "row", alignItems: "flex-start", marginBottom: 8, gap: 10 }}>
-                            <ProfileSectionItemImage section='offering' imageUri={expImageUri} imageIsPublic={exp.profile_expertise_image_is_public} size={56} darkMode={darkMode} />
-                            <View style={{ flex: 1, minWidth: 0 }}>
-                              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 2 }}>
-                                {sanitizeText(exp.name) ? (
-                                  <Text style={[styles.inputText, darkMode && styles.darkInputText, { fontWeight: "500", flex: 1 }]}>{sanitizeText(exp.name)}</Text>
-                                ) : (
-                                  <View style={{ flex: 1 }} />
-                                )}
-                                {isCurrentUserProfile && (exp.expertise_sales > 0 || exp.expertise_responses > 0) && (
-                                  <View style={styles.offeringStatsColumn}>
-                                    {exp.expertise_sales > 0 ? (
-                                      <TouchableOpacity
-                                        onPress={() =>
-                                          navigation.navigate("Account", {
-                                            offeringSalesUid: exp.profile_expertise_uid,
-                                            offeringSalesToken: Date.now(),
-                                          })
-                                        }
-                                        activeOpacity={0.7}
-                                      >
-                                        <Text style={[styles.wishResponseLinkText, darkMode && styles.darkWishResponseLinkText]}>Sales: {exp.expertise_sales || 0}</Text>
-                                      </TouchableOpacity>
-                                    ) : (
-                                      <Text style={[styles.wishResponseLinkText, darkMode && styles.darkWishResponseLinkText]}>Sales: 0</Text>
-                                    )}
-                                    {exp.expertise_responses > 0 ? (
-                                      <TouchableOpacity
-                                        onPress={() => {
-                                          navigation.navigate("OfferingResponses", {
-                                            expertiseData: expertiseDataForCartModal(exp, profileUID),
-                                            profileData: profileDataForCartModal(user),
-                                            profile_uid: profileUID,
-                                            profileState: { profile_uid: profileUID, returnTo, searchState },
-                                          });
-                                        }}
-                                        activeOpacity={0.7}
-                                      >
-                                        <Text style={[styles.wishResponseLinkText, darkMode && styles.darkWishResponseLinkText]}>Responses: {exp.expertise_responses || 0}</Text>
-                                      </TouchableOpacity>
-                                    ) : null}
-                                  </View>
-                                )}
-                              </View>
-                              {sanitizeText(exp.description) ? (
-                                <Text style={[styles.inputText, darkMode && styles.darkInputText, { marginLeft: 0, color: "#666" }]}>{sanitizeText(exp.description)}</Text>
-                              ) : null}
-                            </View>
-                          </View>
-                          <OfferingCardDetails
-                            offering={exp}
+                      const offeringReorder =
+                        isCurrentUserProfile && visibleOfferings.length > 1 ? (
+                          <ReorderArrows
+                            index={index}
+                            count={visibleOfferings.length}
+                            onMove={(from, to) => moveDisplayedOffering(visibleOfferings, from, to)}
                             darkMode={darkMode}
-                            metaTextStyle={[styles.inputText, styles.seekingMetaText, darkMode && styles.darkSeekingMetaText]}
-                            showSkedul
-                            softSurfaceColor={capabilitySoftSurface}
-                            softLineColor={profileLineColor}
                           />
-                        </>
-                      );
-                      const messageAboutOfferingBtn =
-                        routeProfileUID && !isCurrentUserProfile && !offeringModeratedBlocked ? (
-                          <View style={styles.offeringActionRow}>
-                            <View style={styles.offeringActionButtons}>
-                              <TouchableOpacity
-                                style={[styles.contextChatButton, styles.contextChatButtonInRow, darkMode && styles.darkContextChatButton]}
-                                activeOpacity={0.8}
-                                onPress={async () => {
-                                  const expertiseUid = String(exp.profile_expertise_uid || "").trim();
-                                  const responderUid = ((await AsyncStorage.getItem("profile_uid")) || "").trim();
-                                  let expertiseResponseUid = null;
-                                  if (expertiseUid && responderUid && routeProfileUID !== responderUid) {
-                                    try {
-                                      const recordResult = await recordOfferingMessageResponse(expertiseUid, responderUid);
-                                      expertiseResponseUid = recordResult?.expertise_response_uid || null;
-                                    } catch (e) {
-                                      console.warn("[ProfileScreen] recordOfferingMessageResponse failed:", e);
-                                    }
-                                  }
-                                  navigation.navigate("Chat", {
-                                    other_uid: routeProfileUID || profileUID,
-                                    other_name: `${user.firstName} ${user.lastName}`.trim() || (user.emailIsPublic ? String(user.email || "").trim() : "") || "Chat",
-                                    other_image: user.profileImage && user.imageIsPublic ? user.profileImage : null,
-                                    reply_context: buildOfferingReplyContext({
-                                      label: `Offering: ${sanitizeText(exp.name) || "Offering"}`,
-                                      profileExpertiseUid: expertiseUid,
-                                      expertiseResponseUid,
-                                    }),
-                                  });
-                                }}
-                              >
-                                <Ionicons name='chatbubble-ellipses-outline' size={14} color='#fff' style={{ marginRight: 6 }} />
-                                <Text style={styles.contextChatButtonText}>Message about this offering</Text>
-                              </TouchableOpacity>
-                              <TouchableOpacity
-                                style={[styles.contextChatButton, styles.contextChatButtonInRow, { backgroundColor: "#009e98" }, darkMode && { backgroundColor: "#009e98" }]}
-                                activeOpacity={0.8}
-                                onPress={() =>
-                                  setOfferingCartModalItem({
-                                    expertiseData: expertiseDataForCartModal(exp, profileUID),
-                                    profileData: profileDataForCartModal(user),
-                                    profile_uid: routeProfileUID,
-                                  })
-                                }
-                              >
-                                <Ionicons name='cart-outline' size={14} color='#fff' style={{ marginRight: 6 }} />
-                                <Text style={styles.contextChatButtonText}>Add to Cart</Text>
-                              </TouchableOpacity>
-                            </View>
-                            <TouchableOpacity
-                              style={styles.offeringFlagButton}
-                              onPress={() =>
-                                setFlagModalOffering({
-                                  uid: exp.profile_expertise_uid,
-                                  title: sanitizeText(exp.name) || "Offering",
-                                })
-                              }
-                              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                              accessibilityLabel='Report offering'
-                            >
-                              <Ionicons name='flag-outline' size={20} color={darkMode ? "#ff8a80" : "#B71C1C"} />
-                            </TouchableOpacity>
-                          </View>
                         ) : null;
-                      const ownerCapabilityActions =
-                        isCurrentUserProfile && offeringUid ? (
-                          <View style={[styles.offeringOwnerActions, darkMode && styles.offeringOwnerActionsDark]}>
-                            <PostOwnerStats kind='offering' uid={offeringUid} ownerUid={profileUID} variant='inline' />
-                            <View style={styles.offeringOwnerActionsSpacer} />
-                            {findSeekersBtn}
-                            {canOfferingBeEdited(exp) ? (
-                              <>
-                                <TouchableOpacity
-                                  onPress={() => openEditCapability(offeringUid)}
-                                  style={[styles.offeringOwnerActionButton, styles.offeringOwnerEditButton, darkMode && styles.offeringOwnerEditButtonDark]}
-                                  activeOpacity={0.8}
-                                  accessibilityRole='button'
-                                  accessibilityLabel='Edit offering'
-                                >
-                                  <ProfileItemEditIcon size={18} tintColor={darkMode ? "#f0c0c0" : "#9e4545"} />
-                                </TouchableOpacity>
-                                <TouchableOpacity
-                                  onPress={() => deleteCapabilityFromProfile(offeringUid, exp.name || exp.profile_expertise_title)}
-                                  style={[styles.offeringOwnerActionButton, styles.offeringOwnerDeleteButton, darkMode && styles.offeringOwnerDeleteButtonDark]}
-                                  activeOpacity={0.8}
-                                  accessibilityRole='button'
-                                  accessibilityLabel='Delete offering'
-                                >
-                                  <Ionicons name='trash-outline' size={16} color={darkMode ? "#f87171" : "#dc2626"} />
-                                </TouchableOpacity>
-                              </>
-                            ) : null}
-                          </View>
-                        ) : null;
-                      const cardShellStyle = [
-                        styles.capabilityItemCard,
-                        darkMode && styles.capabilityItemCardDark,
-                        !darkMode && capabilityCardSurface ? { backgroundColor: capabilityCardSurface } : null,
-                        index > 0 && styles.capabilityItemCardSpacing,
-                        offeringTakenDown && (darkMode ? styles.darkTakenDownOfferingCard : styles.takenDownOfferingCard),
-                      ];
-                      const assignOfferingCardRef = (node) => {
-                        if (offeringUid) offeringCardRefs.current[offeringUid] = node;
-                      };
-                      // Taken-down offerings: view-only detail (no edit). Other own offerings stay non-navigating.
-                      if (offeringTakenDown) {
-                        return (
-                          <TouchableOpacity
-                            key={offeringUid || index}
-                            ref={assignOfferingCardRef}
-                            collapsable={false}
-                            style={cardShellStyle}
-                            onPress={openOfferingDetail}
-                            activeOpacity={0.75}
-                            accessibilityRole='button'
-                            accessibilityLabel='View taken-down offering details'
-                          >
-                            {offeringBody}
-                            {messageAboutOfferingBtn}
-                          </TouchableOpacity>
-                        );
-                      }
-                      if (routeProfileUID && !isCurrentUserProfile) {
-                        return (
-                          <View key={offeringUid || index} ref={assignOfferingCardRef} collapsable={false} style={cardShellStyle}>
-                            <View>{offeringBody}</View>
-                            {messageAboutOfferingBtn}
-                          </View>
-                        );
-                      }
                       return (
-                        <View key={offeringUid || index} ref={assignOfferingCardRef} collapsable={false} style={cardShellStyle}>
-                          {offeringBody}
-                          {ownerCapabilityActions}
-                          {messageAboutOfferingBtn}
-                        </View>
+                        <ProfileCapabilityOfferingCard
+                          key={offeringUid || index}
+                          ref={(node) => {
+                            if (offeringUid) offeringCardRefs.current[offeringUid] = node;
+                          }}
+                          exp={exp}
+                          profileUid={profileUID}
+                          profileData={user}
+                          darkMode={darkMode}
+                          isOwner={isCurrentUserProfile}
+                          showVisitorActions={!!routeProfileUID && !isCurrentUserProfile}
+                          cardSurface={capabilityCardSurface}
+                          softSurface={capabilitySoftSurface}
+                          softLineColor={profileLineColor}
+                          spaced={index > 0}
+                          reorder={offeringReorder}
+                          navigation={navigation}
+                          onAddToCart={setOfferingCartModalItem}
+                          onFlag={setFlagModalOffering}
+                          onFindSeekers={setFindSeekersOffering}
+                          onEdit={openEditCapability}
+                          onDelete={deleteCapabilityFromProfile}
+                          onSales={(item) =>
+                            navigation.navigate("Account", {
+                              offeringSalesUid: item.profile_expertise_uid,
+                              offeringSalesToken: Date.now(),
+                            })
+                          }
+                          onResponses={(item) =>
+                            navigation.navigate("OfferingResponses", {
+                              expertiseData: expertiseDataForCartModal(item, profileUID),
+                              profileData: profileDataForCartModal(user),
+                              profile_uid: profileUID,
+                              profileState: { profile_uid: profileUID, returnTo, searchState },
+                            })
+                          }
+                          onOpenDetail={openOfferingDetail}
+                        />
                       );
                     })
                 ) : (
@@ -3324,22 +3089,22 @@ const ProfileScreen = ({ route, navigation }) => {
               addLabel='Add Seeking'
               darkMode={darkMode}
             >
-              {user.wishes &&
-                user.wishes.filter((wish) => {
-                  if (getSeekingModeratedState(wish) === MODERATED_ACKNOWLEDGED) return false;
-                  if (isWishEnded(wish)) return false;
-                  return isCurrentUserProfile ? wish.isPublic || isSeekingModeratedBlocked(wish) : wish.isPublic;
-                }).length > 0 ? (
+              {user.wishes && user.wishes.filter((wish) => isProfileSeekingVisible(wish, isCurrentUserProfile)).length > 0 ? (
                   user.wishes
-                    .filter((wish) => {
-                      if (getSeekingModeratedState(wish) === MODERATED_ACKNOWLEDGED) return false;
-                      if (isWishEnded(wish)) return false;
-                      return isCurrentUserProfile ? wish.isPublic || isSeekingModeratedBlocked(wish) : wish.isPublic;
-                    })
-                    .map((wish, index) => {
+                    .filter((wish) => isProfileSeekingVisible(wish, isCurrentUserProfile))
+                    .map((wish, index, visibleWishes) => {
                       const wishImageUri = resolveProfileItemImageUri(wish.profile_wish_image, profileUID);
                       const wishUid = String(wish.profile_wish_uid || "").trim();
                       const wishKey = wishUid || String(index);
+                      const seekingReorder =
+                        isCurrentUserProfile && visibleWishes.length > 1 ? (
+                          <ReorderArrows
+                            index={index}
+                            count={visibleWishes.length}
+                            onMove={(from, to) => moveDisplayedSeeking(visibleWishes, from, to)}
+                            darkMode={darkMode}
+                          />
+                        ) : null;
                       const seekingModeratedBlocked = isSeekingModeratedBlocked(wish);
                       const seekingTakenDown = getSeekingModeratedState(wish) === MODERATED_TAKEN_DOWN;
 
@@ -3601,6 +3366,7 @@ const ProfileScreen = ({ route, navigation }) => {
                       if (routeProfileUID && !isCurrentUserProfile) {
                         return (
                           <View key={wishKey} style={cardShellStyle}>
+                            {seekingReorder}
                             <TouchableOpacity activeOpacity={0.7} onPress={openWishDetail}>
                               <View>{wishCardContent}</View>
                             </TouchableOpacity>
@@ -3619,6 +3385,7 @@ const ProfileScreen = ({ route, navigation }) => {
                             accessibilityRole='button'
                             accessibilityLabel='View taken-down seeking post details'
                           >
+                            {seekingReorder}
                             {wishCardContent}
                           </TouchableOpacity>
                         );
@@ -3626,6 +3393,7 @@ const ProfileScreen = ({ route, navigation }) => {
 
                       return (
                         <View key={wishKey} style={cardShellStyle}>
+                          {seekingReorder}
                           {wishCardContent}
                           {ownerNeedActions}
                         </View>
@@ -3787,7 +3555,7 @@ const ProfileScreen = ({ route, navigation }) => {
             <ActivityIndicator color={EVENT_ACCENT} style={{ marginVertical: 16 }} />
           ) : null}
           {profileTab === "events" && profileEventsError ? (
-            <View style={[styles.expOverviewCard, darkMode && styles.expOverviewCardDark, { gap: 8 }]}>
+            <View style={[experienceOverviewStyles.card, darkMode && experienceOverviewStyles.cardDark, { gap: 8 }]}>
               <Text style={[styles.expOverviewBodyText, darkMode && styles.expOverviewBodyTextDark]}>{profileEventsError}</Text>
               <TouchableOpacity onPress={() => loadProfileEvents()} activeOpacity={0.7}>
                 <Text style={{ color: EVENT_ACCENT, fontWeight: "600" }}>Try again</Text>
@@ -3950,7 +3718,7 @@ const ProfileScreen = ({ route, navigation }) => {
           {/* Only show Businesses section if there are businesses, or if viewing own profile */}
           {/*{(isCurrentUserProfile || (businessesData && businessesData.length > 0)) && ( */}
 
-          {profileTab === "businesses" && user.businessIsPublic && (
+          {profileTab === "businesses" && (user.businessIsPublic || isCurrentUserProfile) && (
             <ExperienceOverviewCard
               title='Businesses'
               icon='business'
@@ -3958,8 +3726,8 @@ const ProfileScreen = ({ route, navigation }) => {
               iconBg={SL.blueSoft}
               expanded={showBusiness}
               onToggle={() => setShowBusiness(!showBusiness)}
-              onAdd={isCurrentUserProfile ? () => openEditProfile("businesses") : undefined}
-              addLabel='Edit businesses'
+              onAdd={isCurrentUserProfile ? () => navigation.navigate("BusinessSetup") : undefined}
+              addLabel='Add business'
               darkMode={darkMode}
             >
               {(() => {
@@ -4032,7 +3800,7 @@ const ProfileScreen = ({ route, navigation }) => {
                       );
                     })
                   ) : (
-                    <ProfileSectionEmpty darkMode={darkMode}>{isCurrentUserProfile ? "Add businesses in Edit Profile." : "No businesses yet."}</ProfileSectionEmpty>
+                    <ProfileSectionEmpty darkMode={darkMode}>{isCurrentUserProfile ? "Tap + to add a business." : "No businesses yet."}</ProfileSectionEmpty>
                   );
                 })()}
             </ExperienceOverviewCard>
@@ -4949,64 +4717,6 @@ const styles = StyleSheet.create({
     padding: 4,
     flexShrink: 0,
   },
-  expOverviewCard: {
-    backgroundColor: SL.cardBg,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: SL.cardBorder,
-    padding: 14,
-    marginTop: 12,
-  },
-  expOverviewCardDark: {
-    backgroundColor: "#2d2d2d",
-    borderColor: "#404040",
-  },
-  expOverviewHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  expOverviewHeaderOpen: {
-    marginBottom: 8,
-  },
-  expOverviewIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  expOverviewTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexShrink: 1,
-    gap: 10,
-  },
-  expOverviewTitleHit: {
-    flexShrink: 1,
-  },
-  expOverviewTitle: {
-    fontSize: 15,
-    fontWeight: "800",
-    color: SL.textPrimary,
-  },
-  expOverviewTitleDark: {
-    color: "#ffffff",
-  },
-  expOverviewHeaderSpacer: {
-    flex: 1,
-  },
-  expOverviewAddHit: {
-    flexShrink: 0,
-    transform: [{ translateY: -3 }],
-  },
-  expOverviewAddPlus: {
-    color: SL.blue,
-    fontSize: 28,
-    fontWeight: "300",
-    lineHeight: 28,
-    includeFontPadding: false,
-  },
   expOverviewStack: {
     gap: 8,
   },
@@ -5153,27 +4863,6 @@ const styles = StyleSheet.create({
   giftColQty: { flex: 0.7, paddingRight: 4, minWidth: 0 },
   giftColLink: { flex: 1.1, paddingRight: 4, minWidth: 0 },
   giftColNote: { flex: 2, minWidth: 0 },
-  offeringCartButton: {
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  offeringCartBadge: {
-    position: "absolute",
-    top: -6,
-    right: -8,
-    backgroundColor: "#FF3B30",
-    borderRadius: 10,
-    minWidth: 18,
-    height: 18,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 4,
-  },
-  offeringCartBadgeText: {
-    color: "#fff",
-    fontSize: 11,
-    fontWeight: "bold",
-  },
   sectionItemContainer: {
     borderWidth: 1,
     borderColor: "#000",
