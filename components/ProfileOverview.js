@@ -93,7 +93,7 @@ function SectionTitle({ title, titleStyle, numberOfLines, onAdd, addLabel }) {
   );
 }
 
-function ChecklistCard({ title, icon, iconColor, softBg, items, emptyText, checkColor, onItemPress, onAdd }) {
+function ChecklistCard({ title, icon, iconColor, softBg, items, emptyText, checkColor, onItemPress, onAdd, addLabel }) {
   return (
     <View style={styles.splitCard}>
       <View style={styles.splitHeader}>
@@ -105,7 +105,7 @@ function ChecklistCard({ title, icon, iconColor, softBg, items, emptyText, check
           titleStyle={styles.splitTitle}
           numberOfLines={2}
           onAdd={onAdd}
-          addLabel={`Edit ${title}`}
+          addLabel={addLabel || `Edit ${title}`}
         />
       </View>
       {items.length === 0 ? (
@@ -182,9 +182,16 @@ export default function ProfileOverview({
   softSurfaceColor = null,
   /** Divider color matching the page background. */
   softLineColor = null,
+  /** Per-tab whether there is visible content; missing keys default to true. */
+  tabHasContent = null,
+  /** Rendered under the tab pills (e.g. Connect path + Connect/Message/Report) and above Overview sections. */
+  belowTabs = null,
 }) {
   const canEditSections = isCurrentUserProfile && typeof onEditSection === "function";
   const [aboutExpanded, setAboutExpanded] = useState(false);
+  const hasInterestTags = (interestTags || []).length > 0;
+  const showInterestsSection = canEditSections || hasInterestTags;
+  const showResumeSection = !!(resume || canEditSections);
 
   const shortBio = sanitizeText(user?.shortBio) || "";
   const bioPreview = aboutExpanded || shortBio.length <= 160 ? shortBio : `${shortBio.slice(0, 160).trim()}…`;
@@ -285,19 +292,29 @@ export default function ProfileOverview({
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsRow}>
         {PROFILE_TABS.map((tab) => {
           const active = activeTab === tab.key;
+          const hasContent = tabHasContent == null || tabHasContent[tab.key] !== false;
+          const empty = !hasContent && !active;
+          const disabled = empty;
           return (
             <TouchableOpacity
               key={tab.key}
-              style={[styles.tabPill, active && styles.tabPillActive]}
-              onPress={() => onTabChange?.(tab.key)}
+              style={[styles.tabPill, active && styles.tabPillActive, empty && styles.tabPillEmpty]}
+              onPress={() => {
+                if (disabled) return;
+                onTabChange?.(tab.key);
+              }}
+              disabled={disabled}
               accessibilityRole='tab'
-              accessibilityState={{ selected: active }}
+              accessibilityState={{ selected: active, disabled }}
+              accessibilityHint={empty ? "No information in this section yet" : undefined}
             >
-              <Text style={[styles.tabText, active && styles.tabTextActive]}>{tab.label}</Text>
+              <Text style={[styles.tabText, active && styles.tabTextActive, empty && styles.tabTextEmpty]}>{tab.label}</Text>
             </TouchableOpacity>
           );
         })}
       </ScrollView>
+
+      {belowTabs}
 
       {activeTab === "overview" ? (
         <View style={styles.overviewBody}>
@@ -368,7 +385,7 @@ export default function ProfileOverview({
                     );
                   })
                 ) : (
-                  <Text style={styles.emptySplit}>{isCurrentUserProfile ? "Add social links in Edit Profile." : "No social links yet."}</Text>
+                  <Text style={styles.emptySplit}>Tap + to add social links.</Text>
                 )}
               </View>
             ) : null}
@@ -385,7 +402,8 @@ export default function ProfileOverview({
               items={offerTitles.slice(0, 4)}
               onItemPress={onOfferItemPress}
               onAdd={canEditSections ? () => onEditSection("capabilities") : undefined}
-              emptyText={isCurrentUserProfile ? "Add offerings in Edit Profile." : "Nothing listed."}
+              addLabel='Add Offering'
+              emptyText={isCurrentUserProfile ? "Tap + to add an offering." : "Nothing listed."}
             />
             <ChecklistCard
               title={needCardTitle}
@@ -396,43 +414,46 @@ export default function ProfileOverview({
               items={needTitles.slice(0, 4)}
               onItemPress={onNeedItemPress}
               onAdd={canEditSections ? () => onEditSection("seeking") : undefined}
-              emptyText={isCurrentUserProfile ? "Add needs in Edit Profile." : "Nothing listed."}
+              addLabel='Add Need'
+              emptyText={isCurrentUserProfile ? "Tap + to add a need." : "Nothing listed."}
             />
           </View>
 
-          {/* Interests */}
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <View style={[styles.splitIconWrap, { backgroundColor: SL.blueSoft }]}>
-                <Ionicons name='star' size={16} color={SL.blue} />
+          {/* Interests — hide empty card from other viewers */}
+          {showInterestsSection ? (
+            <View style={styles.card}>
+              <View style={styles.cardHeader}>
+                <View style={[styles.splitIconWrap, { backgroundColor: SL.blueSoft }]}>
+                  <Ionicons name='star' size={16} color={SL.blue} />
+                </View>
+                <SectionTitle
+                  title={interestsCardTitle}
+                  titleStyle={styles.cardTitle}
+                  onAdd={canEditSections ? () => onEditSection("interests") : undefined}
+                  addLabel='Edit Interests'
+                />
               </View>
-              <SectionTitle
-                title={interestsCardTitle}
-                titleStyle={styles.cardTitle}
-                onAdd={canEditSections ? () => onEditSection("interests") : undefined}
-                addLabel='Edit Interests'
-              />
+              {hasInterestTags ? (
+                <View style={styles.tagsWrap}>
+                  {interestTags.slice(0, 5).map((tag) => (
+                    <View key={tag} style={[styles.tagPill, softSurfaceColor ? { backgroundColor: softSurfaceColor } : null]}>
+                      <Text style={styles.tagText}>{tag}</Text>
+                    </View>
+                  ))}
+                  {interestTags.length > 5 ? (
+                    <View style={[styles.tagPill, softSurfaceColor ? { backgroundColor: softSurfaceColor } : null]}>
+                      <Text style={styles.tagText}>+{interestTags.length - 5}</Text>
+                    </View>
+                  ) : null}
+                </View>
+              ) : (
+                <Text style={styles.emptySplit}>Tap + to add interests.</Text>
+              )}
             </View>
-            {interestTags.length === 0 ? (
-              <Text style={styles.emptySplit}>{isCurrentUserProfile ? "Add interests in Edit Profile." : "No interests listed."}</Text>
-            ) : (
-              <View style={styles.tagsWrap}>
-                {interestTags.slice(0, 5).map((tag) => (
-                  <View key={tag} style={[styles.tagPill, softSurfaceColor ? { backgroundColor: softSurfaceColor } : null]}>
-                    <Text style={styles.tagText}>{tag}</Text>
-                  </View>
-                ))}
-                {interestTags.length > 5 ? (
-                  <View style={[styles.tagPill, softSurfaceColor ? { backgroundColor: softSurfaceColor } : null]}>
-                    <Text style={styles.tagText}>+{interestTags.length - 5}</Text>
-                  </View>
-                ) : null}
-              </View>
-            )}
-          </View>
+          ) : null}
 
           {/* Resume — visible file, or empty card with + for the profile owner */}
-          {resume || canEditSections ? (
+          {showResumeSection ? (
             <View style={styles.card}>
               <View style={styles.cardHeader}>
                 <View style={[styles.splitIconWrap, { backgroundColor: SL.blueSoft }]}>
@@ -466,7 +487,7 @@ export default function ProfileOverview({
                   <Ionicons name='open-outline' size={16} color={SL.textMuted} />
                 </TouchableOpacity>
               ) : (
-                <Text style={styles.emptySplit}>Add a resume in Edit Profile.</Text>
+                <Text style={styles.emptySplit}>Tap + to add a resume.</Text>
               )}
             </View>
           ) : null}
@@ -560,6 +581,11 @@ const styles = StyleSheet.create({
     backgroundColor: SL.navyDeep,
     borderColor: "#3A6FA8",
   },
+  tabPillEmpty: {
+    backgroundColor: "#E8ECF0",
+    borderColor: "transparent",
+    opacity: 0.55,
+  },
   tabText: {
     fontSize: 12,
     fontWeight: "600",
@@ -567,6 +593,9 @@ const styles = StyleSheet.create({
   },
   tabTextActive: {
     color: SL.white,
+  },
+  tabTextEmpty: {
+    color: "#8A939E",
   },
   overviewBody: {
     gap: 12,

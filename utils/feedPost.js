@@ -218,15 +218,24 @@ export async function messagePoster(navigation, item) {
     let wishResponseUid = null;
     if (me && me !== item.profile_uid) {
       try {
-        wishResponseUid = (await recordWishMessageResponse(item.uid, me, { responderNote: `Message about: ${title}` }))?.wish_response_uid || null;
+        wishResponseUid =
+          (
+            await recordWishMessageResponse(item.uid, me, {
+              responderNote: `I can help with: ${title}`,
+              helpType: "help",
+            })
+          )?.wish_response_uid || null;
       } catch (e) {
         console.warn("[Feed] recordWishMessageResponse failed:", e);
       }
     }
-    reply_context = {
-      ...buildSeekingReplyContext({ label: `Seeking: ${title}`, profileWishUid: item.uid, wishResponseUid }),
-      draftText: `Hi! I can help with "${title}".`,
-    };
+    reply_context = buildSeekingReplyContext({
+      label: `Responding to need: ${title}`,
+      profileWishUid: item.uid,
+      wishResponseUid,
+      helpType: "help",
+      draftText: `Hi! I can help with "${title}". `,
+    });
   }
   navigation.navigate("Chat", {
     other_uid: item.profile_uid,

@@ -76,13 +76,14 @@ import ReviewImageStrip from "../components/ReviewImageStrip";
 import { formatExpertiseModeForDisplay, getExpertiseModeIoniconNames } from "../utils/expertiseMode";
 import { resolveAudienceLevel, resolveVisibilityLevel } from "../components/ConnectionVisibilityPicker";
 import { recordOfferingMessageResponse } from "../utils/offeringMessageResponse";
-import { recordWishMessageResponse } from "../utils/wishMessageResponse";
 import { buildOfferingReplyContext, buildSeekingReplyContext } from "../utils/chatReplyContext";
 import FeedbackPopup from "../components/FeedbackPopup";
 import AddToCartDetailsModal from "../components/AddToCartDetailsModal";
 import { useHeaderCart } from "../components/HeaderCartButton";
 import FlagOfferingModal from "../components/FlagOfferingModal";
 import FlagSeekingModal from "../components/FlagSeekingModal";
+import ReferSeekingModal from "../components/ReferSeekingModal";
+import HelpSeekingModal from "../components/HelpSeekingModal";
 import FlagProfileModal from "../components/FlagProfileModal";
 import FindSeekersModal from "../components/FindSeekersModal";
 import FindOfferersModal from "../components/FindOfferersModal";
@@ -422,6 +423,8 @@ const ProfileScreen = ({ route, navigation }) => {
   const [offeringCartModalItem, setOfferingCartModalItem] = useState(null);
   const [flagModalOffering, setFlagModalOffering] = useState(null);
   const [flagModalSeeking, setFlagModalSeeking] = useState(null);
+  const [referModalSeeking, setReferModalSeeking] = useState(null);
+  const [helpModalSeeking, setHelpModalSeeking] = useState(null);
   const [findSeekersOffering, setFindSeekersOffering] = useState(null);
   const [findOfferersSeeking, setFindOfferersSeeking] = useState(null);
   const [showFlagProfileModal, setShowFlagProfileModal] = useState(false);
@@ -2063,79 +2066,43 @@ const ProfileScreen = ({ route, navigation }) => {
       .map((t) => sanitizeText(typeof t === "string" ? t : t?.label || t?.name || ""))
       .map((t) => String(t || "").trim())
       .filter(Boolean);
-    if (stored.length > 0) {
-      return Array.from(new Set(stored));
-    }
-    // Fallback for older profiles before personal interests were captured: offering titles only.
-    return Array.from(
-      new Set(
-        overviewOfferItems
-          .map((i) => i.title)
-          .map((t) => String(t || "").trim())
-          .filter(Boolean),
-      ),
-    );
+    return Array.from(new Set(stored));
   })();
 
-  const openOverviewOffering = (item) => {
-    const exp = item?.exp;
-    if (!exp) return;
-    navigation.navigate("OfferingDetail", {
-      expertiseData: expertiseDataForCartModal(exp, profileUID),
-      profileData: profileDataForCartModal(user),
-      profile_uid: profileUID,
-      returnTo: "Profile",
-      profileState: { profile_uid: profileUID, returnTo, searchState },
-    });
-  };
-
-  const openOverviewNeed = (item) => {
-    const wish = item?.wish;
-    if (!wish) return;
-    const wishData = {
-      wish_uid: wish.profile_wish_uid,
-      title: wish.helpNeeds,
-      description: wish.details,
-      bounty: wish.amount,
-      cost: wish.cost,
-      profile_wish_quantity: wish.profile_wish_quantity,
-      profile_wish_image: wish.profile_wish_image,
-      profile_wish_image_is_public: wish.profile_wish_image_is_public,
-      profile_wish_start: wish.profile_wish_start,
-      profile_wish_end: wish.profile_wish_end,
-      profile_wish_location: wish.profile_wish_location,
-      profile_wish_city: wish.profile_wish_city,
-      profile_wish_state: wish.profile_wish_state,
-      profile_wish_zip: wish.profile_wish_zip,
-      profile_wish_mode: wish.profile_wish_mode,
-      ...pickSeekingListingCommerceFields(wish),
-      profile_wish_updated_at: wish.profile_wish_updated_at ?? wish.updated_at,
-      moderation: wish.moderation,
-      profile_wish_moderated: wish.profile_wish_moderated,
+  const profileTabHasContent = (() => {
+    const hasExperience =
+      !!user.experienceIsPublic &&
+      (user.experience || []).some((exp) => exp.isPublic && (exp.title || exp.company || exp.profile_experience_uid));
+    const hasEducation =
+      !!user.educationIsPublic &&
+      (user.education || []).some((edu) => edu.isPublic && (edu.school || edu.degree || edu.profile_education_uid));
+    const hasCapabilities = !!user.expertiseIsPublic && overviewOfferItems.length > 0;
+    const hasGifts = !!user.giftRegistryIsPublic && (user.giftRegistry || []).some((entry) => entry.isPublic);
+    const hasSeeking = !!user.wishesIsPublic && overviewNeedItems.length > 0;
+    const eventsUid = String(profileUID || "").trim();
+    const eventsLoadedForProfile = !!eventsUid && profileEventsForUid === eventsUid;
+    const hasEvents =
+      !eventsLoadedForProfile || profileEventsCreated.length + profileEventsRegistered.length > 0;
+    const hasBusinesses =
+      !!user.businessIsPublic &&
+      (Array.isArray(businessesData)
+        ? businessesData.some((b) => {
+            if (getBusinessModeratedState(b) === BUSINESS_MODERATED_ACKNOWLEDGED) return false;
+            return isCurrentUserProfile ? b.individualIsPublic === true || isBusinessModeratedBlocked(b) : b.individualIsPublic === true;
+          })
+        : false);
+    const hasReviews = Array.isArray(user.ratings) && user.ratings.length > 0;
+    // Owner can always open editable tabs (header +) even when empty; visitors see grayed/disabled empty pills.
+    return {
+      overview: true,
+      experience: isCurrentUserProfile || hasExperience || hasEducation,
+      capabilities: isCurrentUserProfile || hasCapabilities,
+      needs: isCurrentUserProfile || hasGifts || hasSeeking,
+      events: isCurrentUserProfile || hasEvents,
+      businesses: isCurrentUserProfile || hasBusinesses,
+      reviews: isCurrentUserProfile || hasReviews,
     };
-    const profileData = {
-      firstName: user.firstName,
-      lastName: user.lastName,
-      email: user.email,
-      phone: user.phoneNumber,
-      image: user.profileImage,
-      tagLine: user.tagLine,
-      city: user.city,
-      state: user.state,
-      emailIsPublic: user.emailIsPublic,
-      phoneIsPublic: user.phoneIsPublic,
-      imageIsPublic: user.imageIsPublic,
-      tagLineIsPublic: user.tagLineIsPublic,
-      locationIsPublic: user.locationIsPublic,
-    };
-    navigation.navigate("WishDetail", {
-      wishData,
-      profileData,
-      profile_uid: profileUID,
-      returnTo: "Profile",
-      profileState: { profile_uid: profileUID, returnTo, searchState },
-    });
-  };
+  })();
 
   const overviewStats = (() => {
     // Introductions / Bounties / Suggested counts await dedicated API metrics;
@@ -2244,7 +2211,87 @@ const ProfileScreen = ({ route, navigation }) => {
       openEditExtras(section);
       return;
     }
+    if (section === "capabilities") {
+      openNewEditCapability();
+      return;
+    }
+    if (section === "seeking") {
+      openNewEditNeed();
+      return;
+    }
     openEditProfile(section);
+  };
+
+  const openOverviewOffering = (item) => {
+    const exp = item?.exp;
+    if (!exp) return;
+    const offeringUid = String(item?.uid || exp.profile_expertise_uid || "").trim();
+    // Owner: edit that offering (same as Capabilities row Edit). Moderated → detail only.
+    if (isCurrentUserProfile && offeringUid && !isOfferingModeratedBlocked(exp)) {
+      openEditCapability(offeringUid);
+      return;
+    }
+    navigation.navigate("OfferingDetail", {
+      expertiseData: expertiseDataForCartModal(exp, profileUID),
+      profileData: profileDataForCartModal(user),
+      profile_uid: profileUID,
+      returnTo: "Profile",
+      profileState: { profile_uid: profileUID, returnTo, searchState },
+    });
+  };
+
+  const openOverviewNeed = (item) => {
+    const wish = item?.wish;
+    if (!wish) return;
+    const wishUid = String(item?.uid || wish.profile_wish_uid || "").trim();
+    // Owner: edit that need (same as Needs row Edit). Moderated → detail only.
+    if (isCurrentUserProfile && wishUid && !isSeekingModeratedBlocked(wish)) {
+      openEditNeed(wishUid);
+      return;
+    }
+    const wishData = {
+      wish_uid: wish.profile_wish_uid,
+      title: wish.helpNeeds,
+      description: wish.details,
+      bounty: wish.amount,
+      cost: wish.cost,
+      profile_wish_quantity: wish.profile_wish_quantity,
+      profile_wish_image: wish.profile_wish_image,
+      profile_wish_image_is_public: wish.profile_wish_image_is_public,
+      profile_wish_start: wish.profile_wish_start,
+      profile_wish_end: wish.profile_wish_end,
+      profile_wish_location: wish.profile_wish_location,
+      profile_wish_city: wish.profile_wish_city,
+      profile_wish_state: wish.profile_wish_state,
+      profile_wish_zip: wish.profile_wish_zip,
+      profile_wish_mode: wish.profile_wish_mode,
+      ...pickSeekingListingCommerceFields(wish),
+      profile_wish_updated_at: wish.profile_wish_updated_at ?? wish.updated_at,
+      moderation: wish.moderation,
+      profile_wish_moderated: wish.profile_wish_moderated,
+    };
+    const profileData = {
+      firstName: user.firstName,
+      lastName: user.lastName,
+      email: user.email,
+      phone: user.phoneNumber,
+      image: user.profileImage,
+      tagLine: user.tagLine,
+      city: user.city,
+      state: user.state,
+      emailIsPublic: user.emailIsPublic,
+      phoneIsPublic: user.phoneIsPublic,
+      imageIsPublic: user.imageIsPublic,
+      tagLineIsPublic: user.tagLineIsPublic,
+      locationIsPublic: user.locationIsPublic,
+    };
+    navigation.navigate("WishDetail", {
+      wishData,
+      profileData,
+      profile_uid: profileUID,
+      returnTo: "Profile",
+      profileState: { profile_uid: profileUID, returnTo, searchState },
+    });
   };
 
   const openEditExperience = (experienceUid) => {
@@ -2791,113 +2838,118 @@ const ProfileScreen = ({ route, navigation }) => {
             showOnline={isCurrentUserProfile}
             softSurfaceColor={profileSoftSurface}
             softLineColor={profileLineColor}
+            tabHasContent={profileTabHasContent}
+            belowTabs={
+              <View style={styles.profileBelowTabs}>
+                {/* Referral-tree connection chain: you → … → them (max 5 avatars) — hidden for guests */}
+                {!isGuestViewer && viewingOtherProfile && viewerProfileUid && user ? (
+                  <ConnectionPathChain
+                    viewerUid={viewerProfileUid}
+                    visitedUid={routeProfileUID || profileUID}
+                    visitedFirstName={user.firstName}
+                    visitedLastName={user.lastName}
+                    visitedProfileImage={user.profileImage}
+                    visitedImageIsPublic={user.imageIsPublic}
+                    visitedPersonalPath={user.profilePersonalPath}
+                    returnTo={returnTo || "Profile"}
+                    style={styles.profileConnectionPath}
+                  />
+                ) : null}
+
+                {/* Guest CTA: Sign Up / Login — same pill height/style as Connect / Message, width hugs content */}
+                {isGuestViewer && viewingOtherProfile ? (
+                  <View style={[styles.profileActionsRow, styles.profileActionsRowTight, styles.guestAuthActionsRow]}>
+                    <TouchableOpacity
+                      style={[styles.guestAuthButtonPill, { backgroundColor: getHeaderColors("profileView").backgroundColor }]}
+                      activeOpacity={0.85}
+                      onPress={() => navigation.navigate("SignUp", guestAuthParams)}
+                      accessibilityRole='button'
+                      accessibilityLabel='Sign up for SmartLinks360'
+                    >
+                      <Ionicons name='person-add-outline' size={14} color='#fff' style={styles.profileActionButtonIcon} />
+                      <Text style={styles.guestAuthButtonText}>Sign up for SmartLinks360</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.guestAuthButtonPill, { backgroundColor: "#AF52DE" }]}
+                      activeOpacity={0.8}
+                      onPress={() => navigation.navigate("Login", guestAuthParams)}
+                      accessibilityRole='button'
+                      accessibilityLabel='Login to SmartLinks360'
+                    >
+                      <Ionicons name='log-in-outline' size={14} color='#fff' style={styles.profileActionButtonIcon} />
+                      <Text style={styles.guestAuthButtonText}>Login to SmartLinks360</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : null}
+
+                {/* Add / View Connection + Message — only when a logged-in user views someone else's profile */}
+                {!isGuestViewer &&
+                  viewingOtherProfile &&
+                  (() => {
+                    const relTypeTrim = relationshipType ? String(relationshipType).trim() : "";
+                    const hasAssignedRelationship = (existingRelationship && existingRelationship.circle_uid) || (!!relTypeTrim && relTypeTrim !== "." && relTypeTrim !== "null");
+                    const connectionLabel = hasAssignedRelationship ? "View Connection" : "Add Connection";
+                    const profileViewColors = getHeaderColors("profileView");
+                    const connectionBtnBg = darkMode ? profileViewColors.darkModeBackgroundColor : profileViewColors.backgroundColor;
+                    const openConnectionPopup = () => {
+                      openConnectWithMe();
+                    };
+                    return (
+                      <View style={[styles.profileActionsRow, styles.profileActionsRowTight]}>
+                        <TouchableOpacity
+                          style={[styles.profileActionButtonPill, { backgroundColor: connectionBtnBg }]}
+                          activeOpacity={0.85}
+                          onPress={openConnectionPopup}
+                          accessibilityRole='button'
+                          accessibilityLabel={connectionLabel}
+                        >
+                          <Ionicons name={hasAssignedRelationship ? "eye-outline" : "person-add-outline"} size={14} color='#fff' style={styles.profileActionButtonIcon} />
+                          <Text style={styles.connectionActionButtonText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                            {hasAssignedRelationship ? "View" : "Connect"}
+                          </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.chatButton, styles.profileActionButtonPill]}
+                          activeOpacity={0.8}
+                          onPress={() =>
+                            navigation.navigate("Chat", {
+                              other_uid: routeProfileUID || profileUID,
+                              other_name: `${user.firstName} ${user.lastName}`.trim() || (user.emailIsPublic ? String(user.email || "").trim() : "") || "Chat",
+                              other_image: user.profileImage && user.imageIsPublic ? user.profileImage : null,
+                            })
+                          }
+                          accessibilityRole='button'
+                          accessibilityLabel='Message'
+                        >
+                          <Ionicons name='chatbubble-ellipses-outline' size={14} color='#fff' style={styles.profileActionButtonIcon} />
+                          <Text style={styles.chatButtonText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                            Message
+                          </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.profileActionButtonPill, { backgroundColor: "#B71C1C" }]}
+                          activeOpacity={0.85}
+                          onPress={() => setShowFlagProfileModal(true)}
+                          accessibilityRole='button'
+                          accessibilityLabel='Report profile'
+                        >
+                          <Ionicons name='flag-outline' size={14} color='#fff' style={styles.profileActionButtonIcon} />
+                          <Text style={styles.connectionActionButtonText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                            Report
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    );
+                  })()}
+              </View>
+            }
           />
           <ResumeQuickLook url={resumeQuickLookUrl} file={overviewResume} onClose={() => setResumeQuickLookUrl(null)} darkMode={darkMode} />
-
-          {/* Referral-tree connection chain: you → … → them (max 5 avatars) — hidden for guests */}
-          {!isGuestViewer && viewingOtherProfile && viewerProfileUid && user ? (
-            <ConnectionPathChain
-              viewerUid={viewerProfileUid}
-              visitedUid={routeProfileUID || profileUID}
-              visitedFirstName={user.firstName}
-              visitedLastName={user.lastName}
-              visitedProfileImage={user.profileImage}
-              visitedImageIsPublic={user.imageIsPublic}
-              visitedPersonalPath={user.profilePersonalPath}
-              returnTo={returnTo || "Profile"}
-            />
-          ) : null}
-
-          {/* Guest CTA: Sign Up / Login — same pill height/style as Connect / Message, width hugs content */}
-          {isGuestViewer && viewingOtherProfile ? (
-            <View style={[styles.profileActionsRow, styles.guestAuthActionsRow]}>
-              <TouchableOpacity
-                style={[styles.guestAuthButtonPill, { backgroundColor: getHeaderColors("profileView").backgroundColor }]}
-                activeOpacity={0.85}
-                onPress={() => navigation.navigate("SignUp", guestAuthParams)}
-                accessibilityRole='button'
-                accessibilityLabel='Sign up for SmartLinks360'
-              >
-                <Ionicons name='person-add-outline' size={14} color='#fff' style={styles.profileActionButtonIcon} />
-                <Text style={styles.guestAuthButtonText}>Sign up for SmartLinks360</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.guestAuthButtonPill, { backgroundColor: "#AF52DE" }]}
-                activeOpacity={0.8}
-                onPress={() => navigation.navigate("Login", guestAuthParams)}
-                accessibilityRole='button'
-                accessibilityLabel='Login to SmartLinks360'
-              >
-                <Ionicons name='log-in-outline' size={14} color='#fff' style={styles.profileActionButtonIcon} />
-                <Text style={styles.guestAuthButtonText}>Login to SmartLinks360</Text>
-              </TouchableOpacity>
-            </View>
-          ) : null}
-
-          {/* Add / View Connection + Message — only when a logged-in user views someone else's profile */}
-          {!isGuestViewer &&
-            viewingOtherProfile &&
-            (() => {
-              const relTypeTrim = relationshipType ? String(relationshipType).trim() : "";
-              const hasAssignedRelationship = (existingRelationship && existingRelationship.circle_uid) || (!!relTypeTrim && relTypeTrim !== "." && relTypeTrim !== "null");
-              const connectionLabel = hasAssignedRelationship ? "View Connection" : "Add Connection";
-              const profileViewColors = getHeaderColors("profileView");
-              const connectionBtnBg = darkMode ? profileViewColors.darkModeBackgroundColor : profileViewColors.backgroundColor;
-              const openConnectionPopup = () => {
-                openConnectWithMe();
-              };
-              return (
-                <View style={styles.profileActionsRow}>
-                  <TouchableOpacity
-                    style={[styles.profileActionButtonPill, { backgroundColor: connectionBtnBg }]}
-                    activeOpacity={0.85}
-                    onPress={openConnectionPopup}
-                    accessibilityRole='button'
-                    accessibilityLabel={connectionLabel}
-                  >
-                    <Ionicons name={hasAssignedRelationship ? "eye-outline" : "person-add-outline"} size={14} color='#fff' style={styles.profileActionButtonIcon} />
-                    <Text style={styles.connectionActionButtonText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
-                      {hasAssignedRelationship ? "View" : "Connect"}
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.chatButton, styles.profileActionButtonPill]}
-                    activeOpacity={0.8}
-                    onPress={() =>
-                      navigation.navigate("Chat", {
-                        other_uid: routeProfileUID || profileUID,
-                        other_name: `${user.firstName} ${user.lastName}`.trim() || (user.emailIsPublic ? String(user.email || "").trim() : "") || "Chat",
-                        other_image: user.profileImage && user.imageIsPublic ? user.profileImage : null,
-                      })
-                    }
-                    accessibilityRole='button'
-                    accessibilityLabel='Message'
-                  >
-                    <Ionicons name='chatbubble-ellipses-outline' size={14} color='#fff' style={styles.profileActionButtonIcon} />
-                    <Text style={styles.chatButtonText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
-                      Message
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.profileActionButtonPill, { backgroundColor: "#B71C1C" }]}
-                    activeOpacity={0.85}
-                    onPress={() => setShowFlagProfileModal(true)}
-                    accessibilityRole='button'
-                    accessibilityLabel='Report profile'
-                  >
-                    <Ionicons name='flag-outline' size={14} color='#fff' style={styles.profileActionButtonIcon} />
-                    <Text style={styles.connectionActionButtonText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
-                      Report
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              );
-            })()}
 
           {/* Capabilities tab — offerings */}
           {/* Only show Expertise section if there are public expertise entries, or if viewing own profile */}
           {/*{(isCurrentUserProfile || (user.expertise && user.expertise.filter((exp) => exp.isPublic).length > 0)) && ( */}
-          {profileTab === "capabilities" && user.expertiseIsPublic && (
+          {profileTab === "capabilities" && (user.expertiseIsPublic || isCurrentUserProfile) && (
             <ExperienceOverviewCard
               title='Offering'
               icon='briefcase'
@@ -3032,50 +3084,52 @@ const ProfileScreen = ({ route, navigation }) => {
                       const messageAboutOfferingBtn =
                         routeProfileUID && !isCurrentUserProfile && !offeringModeratedBlocked ? (
                           <View style={styles.offeringActionRow}>
-                            <TouchableOpacity
-                              style={[styles.contextChatButton, styles.contextChatButtonInRow, darkMode && styles.darkContextChatButton]}
-                              activeOpacity={0.8}
-                              onPress={async () => {
-                                const expertiseUid = String(exp.profile_expertise_uid || "").trim();
-                                const responderUid = ((await AsyncStorage.getItem("profile_uid")) || "").trim();
-                                let expertiseResponseUid = null;
-                                if (expertiseUid && responderUid && routeProfileUID !== responderUid) {
-                                  try {
-                                    const recordResult = await recordOfferingMessageResponse(expertiseUid, responderUid);
-                                    expertiseResponseUid = recordResult?.expertise_response_uid || null;
-                                  } catch (e) {
-                                    console.warn("[ProfileScreen] recordOfferingMessageResponse failed:", e);
+                            <View style={styles.offeringActionButtons}>
+                              <TouchableOpacity
+                                style={[styles.contextChatButton, styles.contextChatButtonInRow, darkMode && styles.darkContextChatButton]}
+                                activeOpacity={0.8}
+                                onPress={async () => {
+                                  const expertiseUid = String(exp.profile_expertise_uid || "").trim();
+                                  const responderUid = ((await AsyncStorage.getItem("profile_uid")) || "").trim();
+                                  let expertiseResponseUid = null;
+                                  if (expertiseUid && responderUid && routeProfileUID !== responderUid) {
+                                    try {
+                                      const recordResult = await recordOfferingMessageResponse(expertiseUid, responderUid);
+                                      expertiseResponseUid = recordResult?.expertise_response_uid || null;
+                                    } catch (e) {
+                                      console.warn("[ProfileScreen] recordOfferingMessageResponse failed:", e);
+                                    }
                                   }
+                                  navigation.navigate("Chat", {
+                                    other_uid: routeProfileUID || profileUID,
+                                    other_name: `${user.firstName} ${user.lastName}`.trim() || (user.emailIsPublic ? String(user.email || "").trim() : "") || "Chat",
+                                    other_image: user.profileImage && user.imageIsPublic ? user.profileImage : null,
+                                    reply_context: buildOfferingReplyContext({
+                                      label: `Offering: ${sanitizeText(exp.name) || "Offering"}`,
+                                      profileExpertiseUid: expertiseUid,
+                                      expertiseResponseUid,
+                                    }),
+                                  });
+                                }}
+                              >
+                                <Ionicons name='chatbubble-ellipses-outline' size={14} color='#fff' style={{ marginRight: 6 }} />
+                                <Text style={styles.contextChatButtonText}>Message about this offering</Text>
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                style={[styles.contextChatButton, styles.contextChatButtonInRow, { backgroundColor: "#009e98" }, darkMode && { backgroundColor: "#009e98" }]}
+                                activeOpacity={0.8}
+                                onPress={() =>
+                                  setOfferingCartModalItem({
+                                    expertiseData: expertiseDataForCartModal(exp, profileUID),
+                                    profileData: profileDataForCartModal(user),
+                                    profile_uid: routeProfileUID,
+                                  })
                                 }
-                                navigation.navigate("Chat", {
-                                  other_uid: routeProfileUID || profileUID,
-                                  other_name: `${user.firstName} ${user.lastName}`.trim() || (user.emailIsPublic ? String(user.email || "").trim() : "") || "Chat",
-                                  other_image: user.profileImage && user.imageIsPublic ? user.profileImage : null,
-                                  reply_context: buildOfferingReplyContext({
-                                    label: `Offering: ${sanitizeText(exp.name) || "Offering"}`,
-                                    profileExpertiseUid: expertiseUid,
-                                    expertiseResponseUid,
-                                  }),
-                                });
-                              }}
-                            >
-                              <Ionicons name='chatbubble-ellipses-outline' size={14} color='#fff' style={{ marginRight: 6 }} />
-                              <Text style={styles.contextChatButtonText}>Message about this offering</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                              style={[styles.contextChatButton, styles.contextChatButtonInRow, { backgroundColor: "#009e98" }, darkMode && { backgroundColor: "#009e98" }]}
-                              activeOpacity={0.8}
-                              onPress={() =>
-                                setOfferingCartModalItem({
-                                  expertiseData: expertiseDataForCartModal(exp, profileUID),
-                                  profileData: profileDataForCartModal(user),
-                                  profile_uid: routeProfileUID,
-                                })
-                              }
-                            >
-                              <Ionicons name='cart-outline' size={14} color='#fff' style={{ marginRight: 6 }} />
-                              <Text style={styles.contextChatButtonText}>Add to Cart</Text>
-                            </TouchableOpacity>
+                              >
+                                <Ionicons name='cart-outline' size={14} color='#fff' style={{ marginRight: 6 }} />
+                                <Text style={styles.contextChatButtonText}>Add to Cart</Text>
+                              </TouchableOpacity>
+                            </View>
                             <TouchableOpacity
                               style={styles.offeringFlagButton}
                               onPress={() =>
@@ -3166,13 +3220,13 @@ const ProfileScreen = ({ route, navigation }) => {
                       );
                     })
                 ) : (
-                  <ProfileSectionEmpty darkMode={darkMode}>{isCurrentUserProfile ? "Add offerings in Edit Profile." : "Nothing listed."}</ProfileSectionEmpty>
+                  <ProfileSectionEmpty darkMode={darkMode}>{isCurrentUserProfile ? "Add offerings with +." : "Nothing listed."}</ProfileSectionEmpty>
                 )}
             </ExperienceOverviewCard>
           )}
 
           {/* Needs tab — gift registry (above seeking) */}
-          {profileTab === "needs" && user.giftRegistryIsPublic && (
+          {profileTab === "needs" && (user.giftRegistryIsPublic || isCurrentUserProfile) && (
             <ExperienceOverviewCard
               title='Gift Registry'
               icon='gift'
@@ -3258,7 +3312,7 @@ const ProfileScreen = ({ route, navigation }) => {
           {/* Needs tab — seeking */}
           {/* Only show Seeking section if there are public wishes, or if viewing own profile */}
           {/*{(isCurrentUserProfile || (user.wishes && user.wishes.filter((wish) => wish.isPublic).length > 0)) && ( */}
-          {profileTab === "needs" && user.wishesIsPublic && (
+          {profileTab === "needs" && (user.wishesIsPublic || isCurrentUserProfile) && (
             <ExperienceOverviewCard
               title='Seeking'
               icon='locate'
@@ -3473,40 +3527,61 @@ const ProfileScreen = ({ route, navigation }) => {
 
                       const messageAboutSeekingBtn =
                         routeProfileUID && !isCurrentUserProfile && !seekingModeratedBlocked ? (
-                          <View style={styles.seekingActionRow}>
-                            <TouchableOpacity
-                              style={[styles.contextChatButton, styles.contextChatButtonInRow, darkMode && styles.darkContextChatButton]}
-                              activeOpacity={0.8}
-                              onPress={async () => {
-                                const wishUid = String(wish.profile_wish_uid || "").trim();
-                                const responderUid = ((await AsyncStorage.getItem("profile_uid")) || "").trim();
-                                const seekingLabel = sanitizeText(wish.helpNeeds) || "Seeking";
-                                let wishResponseUid = null;
-                                if (wishUid && responderUid && routeProfileUID !== responderUid) {
-                                  try {
-                                    const recordResult = await recordWishMessageResponse(wishUid, responderUid, {
-                                      responderNote: `Message about: ${seekingLabel}`,
-                                    });
-                                    wishResponseUid = recordResult?.wish_response_uid || null;
-                                  } catch (e) {
-                                    console.warn("[ProfileScreen] recordWishMessageResponse failed:", e);
-                                  }
+                          <View style={styles.offeringActionRow}>
+                            <View style={styles.offeringActionButtons}>
+                              <TouchableOpacity
+                                style={[styles.contextChatButton, styles.contextChatButtonInRow, darkMode && styles.darkContextChatButton]}
+                                activeOpacity={0.8}
+                                onPress={() => {
+                                  const seekingLabel = sanitizeText(wish.helpNeeds) || "Seeking";
+                                  navigation.navigate("Chat", {
+                                    other_uid: routeProfileUID || profileUID,
+                                    other_name: `${user.firstName} ${user.lastName}`.trim() || (user.emailIsPublic ? String(user.email || "").trim() : "") || "Chat",
+                                    other_image: user.profileImage && user.imageIsPublic ? user.profileImage : null,
+                                    reply_context: buildSeekingReplyContext({
+                                      label: `Need: ${seekingLabel}`,
+                                      profileWishUid: wish.profile_wish_uid,
+                                      draftText: `Hi! About "${seekingLabel}": `,
+                                    }),
+                                  });
+                                }}
+                                accessibilityRole='button'
+                                accessibilityLabel='Message about this need'
+                              >
+                                <Ionicons name='chatbubble-ellipses-outline' size={14} color='#fff' style={{ marginRight: 6 }} />
+                                <Text style={styles.contextChatButtonText}>Message</Text>
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                style={[styles.contextChatButton, styles.contextChatButtonInRow, styles.helpSeekingButton, darkMode && styles.darkHelpSeekingButton]}
+                                activeOpacity={0.8}
+                                onPress={() =>
+                                  setHelpModalSeeking({
+                                    uid: wish.profile_wish_uid,
+                                    title: sanitizeText(wish.helpNeeds) || "Seeking",
+                                  })
                                 }
-                                navigation.navigate("Chat", {
-                                  other_uid: routeProfileUID || profileUID,
-                                  other_name: `${user.firstName} ${user.lastName}`.trim() || (user.emailIsPublic ? String(user.email || "").trim() : "") || "Chat",
-                                  other_image: user.profileImage && user.imageIsPublic ? user.profileImage : null,
-                                  reply_context: buildSeekingReplyContext({
-                                    label: `Seeking: ${seekingLabel}`,
-                                    profileWishUid: wish.profile_wish_uid,
-                                    wishResponseUid,
-                                  }),
-                                });
-                              }}
-                            >
-                              <Ionicons name='chatbubble-ellipses-outline' size={14} color='#fff' style={{ marginRight: 6 }} />
-                              <Text style={styles.contextChatButtonText}>Message about this seeking</Text>
-                            </TouchableOpacity>
+                                accessibilityRole='button'
+                                accessibilityLabel='I can help with this need'
+                              >
+                                <Ionicons name='hand-left-outline' size={14} color='#fff' style={{ marginRight: 6 }} />
+                                <Text style={styles.contextChatButtonText}>I can help</Text>
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                style={[styles.contextChatButton, styles.contextChatButtonInRow, styles.referSeekingButton, darkMode && styles.darkReferSeekingButton]}
+                                activeOpacity={0.8}
+                                onPress={() =>
+                                  setReferModalSeeking({
+                                    uid: wish.profile_wish_uid,
+                                    title: sanitizeText(wish.helpNeeds) || "Seeking",
+                                  })
+                                }
+                                accessibilityRole='button'
+                                accessibilityLabel='Refer someone for this need'
+                              >
+                                <Ionicons name='people-outline' size={14} color='#fff' style={{ marginRight: 6 }} />
+                                <Text style={styles.contextChatButtonText}>Refer Someone</Text>
+                              </TouchableOpacity>
+                            </View>
                             <TouchableOpacity
                               style={styles.offeringFlagButton}
                               onPress={() =>
@@ -3557,13 +3632,13 @@ const ProfileScreen = ({ route, navigation }) => {
                       );
                     })
                 ) : (
-                  <ProfileSectionEmpty darkMode={darkMode}>{isCurrentUserProfile ? "Add needs in Edit Profile." : "Nothing listed."}</ProfileSectionEmpty>
+                  <ProfileSectionEmpty darkMode={darkMode}>{isCurrentUserProfile ? "Add needs with +." : "Nothing listed."}</ProfileSectionEmpty>
                 )}
             </ExperienceOverviewCard>
           )}
 
           {/* Experience — Overview card, with job photos */}
-          {profileTab === "experience" && user.experienceIsPublic && (
+          {profileTab === "experience" && (user.experienceIsPublic || isCurrentUserProfile) && (
             <ExperienceOverviewCard
               title='Experience'
               icon='briefcase'
@@ -3637,7 +3712,7 @@ const ProfileScreen = ({ route, navigation }) => {
           )}
 
           {/* Education — Overview card, with school photos */}
-          {profileTab === "experience" && user.educationIsPublic && (
+          {profileTab === "experience" && (user.educationIsPublic || isCurrentUserProfile) && (
             <ExperienceOverviewCard
               title='Education'
               icon='school'
@@ -4270,6 +4345,18 @@ const ProfileScreen = ({ route, navigation }) => {
       />
       <FlagOfferingModal visible={flagModalOffering != null} onClose={() => setFlagModalOffering(null)} targetUid={flagModalOffering?.uid} offeringTitle={flagModalOffering?.title} />
       <FlagSeekingModal visible={flagModalSeeking != null} onClose={() => setFlagModalSeeking(null)} targetUid={flagModalSeeking?.uid} seekingTitle={flagModalSeeking?.title} />
+      <ReferSeekingModal
+        visible={referModalSeeking != null}
+        onClose={() => setReferModalSeeking(null)}
+        wishUid={referModalSeeking?.uid}
+        seekingTitle={referModalSeeking?.title}
+      />
+      <HelpSeekingModal
+        visible={helpModalSeeking != null}
+        onClose={() => setHelpModalSeeking(null)}
+        wishUid={helpModalSeeking?.uid}
+        seekingTitle={helpModalSeeking?.title}
+      />
       <FindSeekersModal
         visible={findSeekersOffering != null}
         onClose={() => setFindSeekersOffering(null)}
@@ -4636,6 +4723,12 @@ const styles = StyleSheet.create({
   darkSeekingMetaText: {
     color: "#999",
   },
+  profileBelowTabs: {
+    gap: 4,
+  },
+  profileConnectionPath: {
+    marginBottom: 0,
+  },
   profileActionsRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -4645,6 +4738,9 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     alignSelf: "stretch",
     width: "100%",
+  },
+  profileActionsRowTight: {
+    marginTop: 0,
   },
   profileActionButtonPill: {
     flex: 1,
@@ -4709,6 +4805,18 @@ const styles = StyleSheet.create({
   },
   darkContextChatButton: {
     backgroundColor: "#8f47b5",
+  },
+  helpSeekingButton: {
+    backgroundColor: "#18884A",
+  },
+  darkHelpSeekingButton: {
+    backgroundColor: "#146b3a",
+  },
+  referSeekingButton: {
+    backgroundColor: "#4F8A8B",
+  },
+  darkReferSeekingButton: {
+    backgroundColor: "#3D6B6C",
   },
   contextChatButtonText: {
     color: "#fff",
@@ -4819,17 +4927,18 @@ const styles = StyleSheet.create({
   },
   offeringActionRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
     alignItems: "center",
+    justifyContent: "space-between",
     gap: 8,
     marginTop: 14,
   },
-  seekingActionRow: {
+  offeringActionButtons: {
+    flex: 1,
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 14,
     gap: 8,
+    minWidth: 0,
   },
   contextChatButtonInRow: {
     marginTop: 0,
@@ -4838,6 +4947,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     padding: 4,
+    flexShrink: 0,
   },
   expOverviewCard: {
     backgroundColor: SL.cardBg,

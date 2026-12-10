@@ -21,6 +21,7 @@ import FlagSeekingModal from "../components/FlagSeekingModal";
 import SeekingModerationBanner from "../components/SeekingModerationBanner";
 import { useHeaderCart } from "../components/HeaderCartButton";
 import { recordWishMessageResponse } from "../utils/wishMessageResponse";
+import { wishResponseDisplayMessage } from "../utils/wishResponseMessage";
 import FeedPostContext from "../components/FeedPostContext";
 import { recordPostView } from "../utils/feedPost";
 import PostOwnerStats from "../components/PostOwnerStats";
@@ -523,11 +524,14 @@ const WishDetailScreenContent = ({ route, navigation }) => {
                   <Text style={[styles.existingResponseDate, darkMode && styles.darkExistingResponseDate]}>{formatDateForDisplay(response.wr_datetime)}</Text>
                 ) : null}
                 <Text style={[styles.existingResponseType, darkMode && styles.darkExistingResponseType]}>{response.wr_type === "refer" ? "I am referring someone else" : "I can help"}</Text>
-                {response.wr_responder_note ? (
-                  <Text style={[styles.existingResponseNote, darkMode && styles.darkExistingResponseNote]}>{response.wr_responder_note}</Text>
-                ) : (
-                  <Text style={[styles.existingResponseNote, styles.existingResponseNoteMuted, darkMode && styles.darkExistingResponseNoteMuted]}>No note provided</Text>
-                )}
+                {(() => {
+                  const messageText = wishResponseDisplayMessage(response.wr_responder_note);
+                  return messageText ? (
+                    <Text style={[styles.existingResponseNote, darkMode && styles.darkExistingResponseNote]}>{messageText}</Text>
+                  ) : (
+                    <Text style={[styles.existingResponseNote, styles.existingResponseNoteMuted, darkMode && styles.darkExistingResponseNoteMuted]}>No message</Text>
+                  );
+                })()}
               </View>
             ))}
           </View>

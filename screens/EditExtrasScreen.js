@@ -41,7 +41,7 @@ import {
   EDIT_PROFILE_ADD_TEXT,
   editProfilePlaceholderProps,
 } from "../utils/editProfileFormChrome";
-import { USER_PROFILE_INFO_ENDPOINT, RESUME_IMPORT_ENDPOINT, RESUME_FILE_ENDPOINT } from "../apiConfig";
+import { USER_PROFILE_INFO_ENDPOINT, RESUME_IMPORT_ENDPOINT, RESUME_FILE_ENDPOINT, LINKEDIN_IMPORT_ENDPOINT } from "../apiConfig";
 import { fetchMiddleware as fetch } from "../utils/httpMiddleware";
 import { refreshSessionProfileFromNetwork } from "../utils/sessionProfile";
 import { normalizePersonalInterests, personalInterestsToPayload } from "../utils/personalInterests";
@@ -52,9 +52,22 @@ import {
   decodeSocialLinkKey,
   socialLinkPublicKey,
 } from "../utils/socialLinksCodec";
+import {
+  applyImportedEntries,
+  clearImportMarks,
+  foundNewMessage,
+  importErrorMessage,
+  mapEducationToPayload,
+  mapExperienceToPayload,
+  mapProfileEducationToFormItem,
+  mapProfileExperienceToFormItem,
+  previewImport,
+  undoImportBatch,
+} from "../utils/profileExperienceEducationImport";
 
 const PROFILE_PAGE_BG = "#D6E6FA";
 const LEAVE_WARNING = "You have unsaved changes. Are you sure you want to leave this page?";
+const IMPORT_LEAVE_WARNING = "You found entries in your resume or LinkedIn but haven't added them yet. Leave without updating?";
 const ProfileScreenAPI = USER_PROFILE_INFO_ENDPOINT;
 const IMPORT_BUTTON_STYLE = { ...EDIT_PROFILE_PILL, borderWidth: 1.5, borderColor: SL.blue, backgroundColor: "transparent" };
 const IMPORT_BUTTON_TEXT_STYLE = { ...EDIT_PROFILE_PILL_TEXT, color: SL.blue };
@@ -204,6 +217,18 @@ export default function EditExtrasScreen({ route, navigation }) {
   const [resumeLoading, setResumeLoading] = useState(false);
   const [resumeMessage, setResumeMessage] = useState("");
   const [quickLookUrl, setQuickLookUrl] = useState(null);
+  const [pendingResume, setPendingResume] = useState(null);
+  const [linkedinLoading, setLinkedinLoading] = useState(false);
+  const [linkedinMessage, setLinkedinMessage] = useState("");
+  const [pendingLinkedIn, setPendingLinkedIn] = useState(null);
+  const [lastImportUndo, setLastImportUndo] = useState(null);
+  const [experience, setExperience] = useState(() => (routeUser?.experience || []).map(mapProfileExperienceToFormItem));
+  const [education, setEducation] = useState(() => (routeUser?.education || []).map(mapProfileEducationToFormItem));
+  const [careerImportChanged, setCareerImportChanged] = useState(false);
+  const experienceRef = useRef(experience);
+  const educationRef = useRef(education);
+  experienceRef.current = experience;
+  educationRef.current = education;
 
   const [isChanged, setIsChanged] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -211,6 +236,10 @@ export default function EditExtrasScreen({ route, navigation }) {
   const [pendingNavigation, setPendingNavigation] = useState(null);
   const suppressLeavePromptRef = useRef(false);
   const pendingRemoveActionRef = useRef(null);
+  const hasUnaddedImport = !!(pendingResume || pendingLinkedIn);
+  const leaveWarningText = hasUnaddedImport ? IMPORT_LEAVE_WARNING : LEAVE_WARNING;
+  const experienceVisibility = resolveAudienceLevel(routeUser?.personal_info || routeUser || {}, "profile_personal_experience_audience", "everyone");
+  const educationVisibility = resolveAudienceLevel(routeUser?.personal_info || routeUser || {}, "profile_personal_education_audience", "everyone");
 
   useEffect(() => {
     if (!profileUID) return undefined;
@@ -375,6 +404,7 @@ export default function EditExtrasScreen({ route, navigation }) {
     const wasStored = resumeFile?.stored;
     releasePreview(resumeFile?.previewUrl);
     setResumeFile(null);
+    setPendingResume(null);
     setResumeMessage("");
     setIsChanged(true);
     if (!wasStored) return;
@@ -387,6 +417,93 @@ export default function EditExtrasScreen({ route, navigation }) {
       if (!res.ok) throw new Error("delete failed");
     } catch {
       setResumeMessage("Couldn't remove the saved resume. Please try again.");
+    }
+  };
+
+  const commitImportedEntries = (data, source) => {
+    const result = applyImportedEntries(experienceRef.current, educationRef.current, data, source);
+    setExperience(result.experience);
+    setEducation(result.education);
+    setLastImportUndo(result.lastImportUndo);
+    if (result.lastImportUndo) {
+      setCareerImportChanged(true);
+      setIsChanged(true);
+    }
+    return result.message;
+  };
+
+  const handleImportResult = (data, source) => {
+    const setPending = source === "resume" ? setPendingResume : setPendingLinkedIn;
+    const setMessage = source === "resume" ? setResumeMessage : setLinkedinMessage;
+    const found = (data.experience || []).length + (data.education || []).length;
+    if (!found) {
+      setPending(null);
+      setMessage(source === "resume" ? "Resume uploaded. No jobs or schools found." : "No jobs or schools found.");
+      return;
+    }
+    // LinkedIn Import button applies immediately. Resume upload only stages results —
+    // Experience/Education change when the user taps Update Experience & Education.
+    if (source === "linkedin") {
+      setPending(null);
+      setMessage(commitImportedEntries(data, source));
+      return;
+    }
+    const preview = previewImport(experienceRef.current, educationRef.current, data);
+    const hasChanges = preview.newJobs + preview.newSchools + preview.updates > 0;
+    setPending(hasChanges ? data : null);
+    setMessage(foundNewMessage(preview));
+  };
+
+  const undoLastImport = () => {
+    if (!lastImportUndo) return;
+    const { source, batchId, data } = lastImportUndo;
+    setExperience((prev) => undoImportBatch(prev, batchId));
+    setEducation((prev) => undoImportBatch(prev, batchId));
+    setLastImportUndo(null);
+    setCareerImportChanged(true);
+    setIsChanged(true);
+    if (source === "resume") {
+      setPendingResume(data);
+      setResumeMessage("Undone.");
+    } else {
+      setPendingLinkedIn(data);
+      setLinkedinMessage("Undone.");
+    }
+  };
+
+  const handleUpdateFromResume = () => {
+    if (!pendingResume) return;
+    setResumeMessage(commitImportedEntries(pendingResume, "resume"));
+    setPendingResume(null);
+  };
+
+  const handleUpdateFromLinkedIn = () => {
+    if (!pendingLinkedIn) return;
+    setLinkedinMessage(commitImportedEntries(pendingLinkedIn, "linkedin"));
+    setPendingLinkedIn(null);
+  };
+
+  const handleLinkedInExtract = async (url) => {
+    if (!url || !String(url).trim()) {
+      setLinkedinMessage("Enter your LinkedIn URL first.");
+      return;
+    }
+    setLinkedinLoading(true);
+    setLinkedinMessage("");
+    setPendingLinkedIn(null);
+    try {
+      const res = await fetch(LINKEDIN_IMPORT_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profile_uid: profileUID.trim(), linkedin_url: String(url).trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.message || "Could not import from LinkedIn.");
+      handleImportResult(data, "linkedin");
+    } catch (e) {
+      setLinkedinMessage(importErrorMessage(e, "Could not import from LinkedIn."));
+    } finally {
+      setLinkedinLoading(false);
     }
   };
 
@@ -408,6 +525,7 @@ export default function EditExtrasScreen({ route, navigation }) {
       previewUrl: file.webFile ? URL.createObjectURL(file.webFile) : null,
       localUri: file.webFile ? null : file.uri,
     });
+    setPendingResume(null);
     setIsChanged(true);
     setResumeLoading(true);
     try {
@@ -422,9 +540,9 @@ export default function EditExtrasScreen({ route, navigation }) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.message || "Could not read that resume.");
       if (data.resume) setResumeFile((prev) => (prev ? { ...prev, stored: true } : toResumeFileState(data.resume)));
-      setResumeMessage("Resume uploaded.");
+      handleImportResult(data, "resume");
     } catch (e) {
-      setResumeMessage(e instanceof TypeError ? "Couldn't reach the server. Check your connection and try again." : e.message || "Could not read that resume.");
+      setResumeMessage(importErrorMessage(e, "Could not read that resume."));
     } finally {
       setResumeLoading(false);
     }
@@ -502,6 +620,13 @@ export default function EditExtrasScreen({ route, navigation }) {
       payload.append("social_links", JSON.stringify(socialLinksPayload));
       payload.append("social_links_public", JSON.stringify(socialPublicPayload));
 
+      if (careerImportChanged) {
+        appendAudience(payload, "profile_personal_experience_audience", experienceVisibility);
+        appendAudience(payload, "profile_personal_education_audience", educationVisibility);
+        payload.append("experience_info", JSON.stringify(clearImportMarks(experience).map(mapExperienceToPayload)));
+        payload.append("education_info", JSON.stringify(clearImportMarks(education).map(mapEducationToPayload)));
+      }
+
       const response = await fetch(`${ProfileScreenAPI}?profile_uid=${encodeURIComponent(profileUID)}`, {
         method: "PUT",
         body: payload,
@@ -518,11 +643,13 @@ export default function EditExtrasScreen({ route, navigation }) {
         console.warn("EditExtrasScreen - refreshSessionProfileFromNetwork failed:", e);
       }
 
+      const returnTab = careerImportChanged ? "experience" : "overview";
       suppressLeavePromptRef.current = true;
       setIsChanged(false);
+      setCareerImportChanged(false);
       navigation.replace("Profile", {
         profile_uid: profileUID,
-        initialTab: "overview",
+        initialTab: returnTab,
       });
     } catch (err) {
       console.error("EditExtrasScreen save error:", err);
@@ -545,7 +672,7 @@ export default function EditExtrasScreen({ route, navigation }) {
     >
       <View style={styles.modalOverlay}>
         <View style={[styles.modalContainer, darkMode && styles.darkModalContainer]}>
-          <Text style={[styles.modalText, darkMode && styles.darkModalText]}>{LEAVE_WARNING}</Text>
+          <Text style={[styles.modalText, darkMode && styles.darkModalText]}>{leaveWarningText}</Text>
           <View style={styles.modalActions}>
             <TouchableOpacity
               style={[styles.modalButton, { backgroundColor: "#999" }]}
@@ -669,6 +796,19 @@ export default function EditExtrasScreen({ route, navigation }) {
                       autoCapitalize='words'
                     />
 
+                    {link.platform === "linkedin" ? (
+                      <TouchableOpacity
+                        onPress={() => handleLinkedInExtract(link.url)}
+                        disabled={linkedinLoading}
+                        style={[IMPORT_BUTTON_STYLE, styles.socialLinkActionBtn]}
+                        activeOpacity={0.7}
+                        accessibilityRole='button'
+                        accessibilityLabel='Import Experience and Education from LinkedIn'
+                      >
+                        {linkedinLoading ? <ActivityIndicator size='small' color={SL.blue} /> : <Text style={IMPORT_BUTTON_TEXT_STYLE}>Import</Text>}
+                      </TouchableOpacity>
+                    ) : null}
+
                     {!link.isFixed ? (
                       <TouchableOpacity
                         onPress={() => {
@@ -723,6 +863,21 @@ export default function EditExtrasScreen({ route, navigation }) {
                     autoCapitalize='none'
                     keyboardType='url'
                   />
+                  {link.platform === "linkedin" && pendingLinkedIn ? (
+                    <TouchableOpacity onPress={handleUpdateFromLinkedIn} style={[IMPORT_BUTTON_STYLE, { marginTop: 6, alignSelf: "flex-start" }]} activeOpacity={0.7}>
+                      <Text style={IMPORT_BUTTON_TEXT_STYLE}>Update Education & Experience</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  {link.platform === "linkedin" && !!linkedinMessage ? (
+                    <Text style={{ marginTop: 6, fontSize: 13, color: darkMode ? "#ccc" : "#555" }}>
+                      {linkedinMessage}
+                      {lastImportUndo?.source === "linkedin" ? (
+                        <Text onPress={undoLastImport} style={{ color: SL.blue, fontWeight: "600" }}>
+                          {"  "}Undo
+                        </Text>
+                      ) : null}
+                    </Text>
+                  ) : null}
                 </View>
               );
             })}
@@ -804,10 +959,16 @@ export default function EditExtrasScreen({ route, navigation }) {
               <Text style={[styles.sectionTitle, darkMode && styles.darkLabel]}>Resume</Text>
             </View>
             <View style={styles.resumeActionsRow}>
-              <TouchableOpacity onPress={handleResumeImport} disabled={resumeLoading} style={[IMPORT_BUTTON_STYLE, resumeLoading && { opacity: 0.6 }]} activeOpacity={0.7}>
+              <TouchableOpacity
+                onPress={handleResumeImport}
+                disabled={resumeLoading}
+                style={[IMPORT_BUTTON_STYLE, resumeLoading && { opacity: 0.6 }]}
+                activeOpacity={0.7}
+                accessibilityRole='button'
+                accessibilityLabel={resumeFile ? "Upload a different resume" : "Upload resume"}
+              >
                 {resumeLoading ? <ActivityIndicator size='small' color={SL.blue} /> : <Text style={IMPORT_BUTTON_TEXT_STYLE}>{resumeFile ? "Upload a different resume" : "Upload resume"}</Text>}
               </TouchableOpacity>
-              {!!resumeMessage ? <Text style={{ alignSelf: "center", fontSize: 13, color: darkMode ? "#ccc" : "#555" }}>{resumeMessage}</Text> : null}
               <View style={styles.resumeVisibilityWrap}>
                 <ConnectionVisibilityPicker
                   value={resumeVisibility}
@@ -820,26 +981,58 @@ export default function EditExtrasScreen({ route, navigation }) {
                 />
               </View>
             </View>
-            <Text style={[styles.helperText, darkMode && styles.darkHelperText, { marginTop: 6 }]}>PDF or Word (.docx), up to 5 MB.</Text>
+            <Text style={[styles.helperText, darkMode && styles.darkHelperText, { marginTop: 6 }]}>
+              PDF or Word (.docx), up to 5 MB. After upload, tap Update Experience & Education to add jobs and schools, then Save.
+            </Text>
+            {!resumeFile && !!resumeMessage ? (
+              <Text style={[styles.resumeImportMessage, { color: darkMode ? "#ccc" : "#555" }]}>{resumeMessage}</Text>
+            ) : null}
             {resumeFile ? (
-              <View style={[styles.resumeCard, darkMode && styles.darkResumeCard]}>
-                <TouchableOpacity onPress={openResume} activeOpacity={0.8} accessibilityLabel='Preview resume'>
-                  <ResumeThumbnail file={resumeFile} darkMode={darkMode} />
-                </TouchableOpacity>
-                <View style={{ marginLeft: 10, flexShrink: 1 }}>
-                  <Text numberOfLines={2} style={{ fontWeight: "600", color: darkMode ? "#fff" : "#000" }}>
-                    {resumeFile.name}
-                  </Text>
-                  <Text style={{ marginTop: 2, fontSize: 12, color: darkMode ? "#aaa" : "#666" }}>{formatFileSize(resumeFile.size)}</Text>
-                  {(resumeFile.previewUrl || resumeFile.stored) && (
-                    <TouchableOpacity onPress={openResume} style={{ marginTop: 6 }}>
-                      <Text style={IMPORT_BUTTON_TEXT_STYLE}>View</Text>
-                    </TouchableOpacity>
-                  )}
-                  <TouchableOpacity onPress={clearResume} style={{ marginTop: 6 }}>
-                    <Text style={{ color: "#c62828", fontSize: 13 }}>Remove</Text>
+              <View style={styles.resumePreviewRow}>
+                <View style={[styles.resumeCard, darkMode && styles.darkResumeCard]}>
+                  <TouchableOpacity onPress={openResume} activeOpacity={0.8} accessibilityLabel='Preview resume'>
+                    <ResumeThumbnail file={resumeFile} darkMode={darkMode} />
                   </TouchableOpacity>
+                  <View style={styles.resumeFileMeta}>
+                    <Text numberOfLines={2} style={{ fontWeight: "600", color: darkMode ? "#fff" : "#000" }}>
+                      {resumeFile.name}
+                    </Text>
+                    <Text style={{ marginTop: 2, fontSize: 12, color: darkMode ? "#aaa" : "#666" }}>{formatFileSize(resumeFile.size)}</Text>
+                    {(resumeFile.previewUrl || resumeFile.stored) && (
+                      <TouchableOpacity onPress={openResume} style={{ marginTop: 6 }}>
+                        <Text style={IMPORT_BUTTON_TEXT_STYLE}>View</Text>
+                      </TouchableOpacity>
+                    )}
+                    <TouchableOpacity onPress={clearResume} style={{ marginTop: 6 }}>
+                      <Text style={{ color: "#c62828", fontSize: 13 }}>Remove</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
+                {!!resumeMessage || pendingResume ? (
+                  <View style={styles.resumeImportStatus}>
+                    {!!resumeMessage ? (
+                      <Text style={[styles.resumeImportMessage, { color: darkMode ? "#ccc" : "#555" }]} numberOfLines={1}>
+                        {resumeMessage}
+                        {lastImportUndo?.source === "resume" ? (
+                          <Text onPress={undoLastImport} style={{ color: SL.blue, fontWeight: "600" }}>
+                            {"  "}Undo
+                          </Text>
+                        ) : null}
+                      </Text>
+                    ) : null}
+                    {pendingResume ? (
+                      <TouchableOpacity
+                        onPress={handleUpdateFromResume}
+                        style={[IMPORT_BUTTON_STYLE, styles.resumeUpdateBtn]}
+                        activeOpacity={0.7}
+                        accessibilityRole='button'
+                        accessibilityLabel='Update Experience and Education from resume'
+                      >
+                        <Text style={IMPORT_BUTTON_TEXT_STYLE}>Update Experience & Education</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                ) : null}
               </View>
             ) : null}
           </View>
@@ -995,6 +1188,9 @@ const styles = StyleSheet.create({
     marginBottom: 0,
     minHeight: 34,
   },
+  socialLinkActionBtn: {
+    flexShrink: 0,
+  },
   interestInputRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -1047,18 +1243,45 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   resumeVisibilityWrap: { marginLeft: "auto" },
+  resumePreviewRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    flexWrap: "wrap",
+    gap: 12,
+    marginTop: 10,
+    width: "100%",
+  },
   resumeCard: {
     flexDirection: "row",
     alignItems: "center",
     alignSelf: "flex-start",
     maxWidth: "100%",
-    marginTop: 10,
     padding: 8,
     borderWidth: 1,
     borderRadius: 8,
     borderColor: "#ddd",
   },
   darkResumeCard: { borderColor: "#444" },
+  resumeFileMeta: {
+    marginLeft: 10,
+    flexShrink: 1,
+    maxWidth: 180,
+  },
+  resumeImportStatus: {
+    flexGrow: 1,
+    flexShrink: 0,
+    minWidth: 220,
+    justifyContent: "flex-start",
+  },
+  resumeImportMessage: {
+    fontSize: 13,
+    lineHeight: 18,
+    flexShrink: 0,
+  },
+  resumeUpdateBtn: {
+    marginTop: 8,
+    alignSelf: "flex-start",
+  },
   footerRow: {
     flexDirection: "row",
     alignItems: "center",

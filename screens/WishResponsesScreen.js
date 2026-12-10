@@ -10,6 +10,7 @@ import SmartLinksBrandHeader from "../components/SmartLinksBrandHeader";
 import ProfileSectionItemImage from "../components/ProfileSectionItemImage";
 import { resolveProfileItemImageUri } from "../utils/resolveProfileItemImageUri";
 import { buildSeekingReplyContext } from "../utils/chatReplyContext";
+import { wishResponseDisplayMessage } from "../utils/wishResponseMessage";
 import { formatExpertiseModeForDisplay, getExpertiseModeIoniconNames } from "../utils/expertiseMode";
 
 // Only import Stripe on native platforms (not web)
@@ -726,7 +727,7 @@ const WishResponsesScreenContent = ({ route, navigation }) => {
                   tagLineIsPublic: response.responder_tag_line_is_public === 1 || recommendedFlags?.tagLineIsPublic,
                   imageIsPublic: response.responder_image_is_public === 1 || recommendedFlags?.imageIsPublic,
                 };
-                const responseNote = String(response.wr_responder_note || "").trim();
+                const responseNote = wishResponseDisplayMessage(response.wr_responder_note);
                 const responderName = [responderMicroCardUser.firstName, responderMicroCardUser.lastName].filter(Boolean).join(" ").trim();
 
                 return (
@@ -750,7 +751,7 @@ const WishResponsesScreenContent = ({ route, navigation }) => {
                     >
                       <MicroCard user={responderMicroCardUser} showRelationship={false} embedded />
                     </TouchableOpacity>
-                    <Text style={[styles.responseNote, darkMode && styles.darkResponseNote]}>{responseNote || "No note provided"}</Text>
+                    <Text style={[styles.responseNote, darkMode && styles.darkResponseNote]}>{responseNote || "No message"}</Text>
                     <View style={styles.responseActionsRow}>
                       {responderProfileUid ? (
                         <TouchableOpacity

@@ -15,15 +15,18 @@ export function buildOfferingReplyContext({ label, quote, profileExpertiseUid, e
   };
 }
 
-export function buildSeekingReplyContext({ label, quote, profileWishUid, wishResponseUid }) {
+export function buildSeekingReplyContext({ label, quote, profileWishUid, wishResponseUid, draftText, helpType }) {
   const profile_wish_uid = String(profileWishUid || "").trim();
   const wish_response_uid = String(wishResponseUid || "").trim();
+  const help_type = String(helpType || "").trim();
   return {
     type: "seeking",
     label: String(label || "").trim(),
     ...(quote ? { quote: String(quote).trim() } : {}),
     ...(profile_wish_uid ? { profile_wish_uid } : {}),
     ...(wish_response_uid ? { wish_response_uid } : {}),
+    ...(help_type ? { help_type } : {}),
+    ...(draftText ? { draftText: String(draftText) } : {}),
   };
 }
 
