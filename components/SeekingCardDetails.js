@@ -1,7 +1,6 @@
 import React from "react";
 import { View, Text, StyleSheet, Platform } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useRoute } from "@react-navigation/native";
 import { formatDateTimeForDisplay } from "../utils/profileDateTime";
 import { formatExpertiseModeForDisplay } from "../utils/expertiseMode";
 import { getSeekingCardLayout, seekingCardHasDetails } from "../utils/seekingDisplayLines";
@@ -54,12 +53,7 @@ const METRIC_ALIGN = {
 /** Seeking metrics (2–3 columns), schedule, and location — matches profile/search card mockup. */
 export default function SeekingCardDetails({ seeking, darkMode = false, style, metaTextStyle, aboveBounty = null, softSurfaceColor = null, softLineColor = null }) {
   const layout = getSeekingCardLayout(seeking);
-  // Opened from the Feed (or the map / a shared link): the facts card above already shows the place and
-  // In-Person / Online, so only the dates stay here. Opened anywhere else, everything shows as before.
-  const route = useRoute();
-  const placeShownAbove = !!route?.params?.feedItem;
-  const hasDates = !!(layout.whenWhere.start || layout.whenWhere.end);
-  const showWhenWhere = layout.whenWhere.hasContent && (!placeShownAbove || hasDates);
+  const showWhenWhere = layout.whenWhere.hasContent;
   if (!seekingCardHasDetails(layout)) return null;
 
   const rowTextStyle = [styles.metaRowText, darkMode && styles.metaRowTextDark, metaTextStyle];
@@ -107,7 +101,7 @@ export default function SeekingCardDetails({ seeking, darkMode = false, style, m
               <Text style={rowTextStyle}>{scheduleText}</Text>
             </View>
           ) : null}
-          {!placeShownAbove && (layout.whenWhere.location || modeLabel) ? (
+          {layout.whenWhere.location || modeLabel ? (
             <View style={[styles.whenWhereLine, styles.whenWhereLocationRow, (layout.whenWhere.start || layout.whenWhere.end) && styles.whenWhereLineSpaced]}>
               {layout.whenWhere.location ? (
                 <View style={styles.locationCluster}>

@@ -22,7 +22,6 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 // import axios from 'axios';
-import SeekingCardDetails from "../components/SeekingCardDetails";
 import PostOwnerStats from "../components/PostOwnerStats";
 import MiniCard from "../components/MiniCard";
 import { mapBusinessToMiniCard } from "../utils/mapBusinessToMiniCard";
@@ -32,6 +31,7 @@ import ProfileOverview from "../components/ProfileOverview";
 import ExperienceOverviewCard, { SectionCartButton, experienceOverviewStyles } from "../components/ExperienceOverviewCard";
 import ProfileCapabilityOfferingCard from "../components/ProfileCapabilityOfferingCard";
 import ProfileVisitorActions from "../components/ProfileVisitorActions";
+import ProfileSeekingCard from "../components/ProfileSeekingCard";
 import { SL, getScreenTheme } from "../config/smartLinksTheme";
 import { decodeSocialLinkKey } from "../utils/socialLinksCodec";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -77,7 +77,6 @@ import ReviewImageStrip from "../components/ReviewImageStrip";
 import { formatExpertiseModeForDisplay, getExpertiseModeIoniconNames } from "../utils/expertiseMode";
 import { resolveAudienceLevel, resolveVisibilityLevel, visibilityValueToAudience } from "../components/ConnectionVisibilityPicker";
 import ReorderArrows from "../components/ReorderArrows";
-import { buildSeekingReplyContext } from "../utils/chatReplyContext";
 import FeedbackPopup from "../components/FeedbackPopup";
 import AddToCartDetailsModal from "../components/AddToCartDetailsModal";
 import { useHeaderCart } from "../components/HeaderCartButton";
@@ -2269,6 +2268,7 @@ const ProfileScreen = ({ route, navigation }) => {
     };
     navigation.navigate("WishDetail", {
       wishData,
+      seeking: wish,
       profileData,
       profile_uid: profileUID,
       returnTo: "Profile",
@@ -2552,7 +2552,9 @@ const ProfileScreen = ({ route, navigation }) => {
         onBackPress={
           isGuestViewer
             ? undefined
-            : returnTo === "Account"
+            : route.params?.fromConnection && navigation.canGoBack()
+              ? () => navigation.goBack()
+              : returnTo === "Account"
               ? () => navigation.navigate("Account")
               : viewingOtherProfile
                 ? () => {
@@ -3093,7 +3095,6 @@ const ProfileScreen = ({ route, navigation }) => {
                   user.wishes
                     .filter((wish) => isProfileSeekingVisible(wish, isCurrentUserProfile))
                     .map((wish, index, visibleWishes) => {
-                      const wishImageUri = resolveProfileItemImageUri(wish.profile_wish_image, profileUID);
                       const wishUid = String(wish.profile_wish_uid || "").trim();
                       const wishKey = wishUid || String(index);
                       const seekingReorder =
@@ -3105,76 +3106,96 @@ const ProfileScreen = ({ route, navigation }) => {
                             darkMode={darkMode}
                           />
                         ) : null;
-                      const seekingModeratedBlocked = isSeekingModeratedBlocked(wish);
-                      const seekingTakenDown = getSeekingModeratedState(wish) === MODERATED_TAKEN_DOWN;
-
-                      const findOfferersBtn =
-                        isCurrentUserProfile && !seekingModeratedBlocked ? (
-                          <TouchableOpacity
-                            style={[styles.profileMatchButton, styles.profileMatchButtonInOwnerRow, darkMode && styles.darkProfileMatchButton]}
-                            activeOpacity={0.75}
-                            onPress={() =>
-                              setFindOfferersSeeking({
-                                title: sanitizeText(wish.helpNeeds) || sanitizeText(wish.profile_wish_title) || "",
-                              })
-                            }
-                            accessibilityRole='button'
-                            accessibilityLabel='Find people offering what you are seeking'
-                          >
-                            <Ionicons name='storefront-outline' size={14} color={darkMode ? "#e8d4ff" : "#5B2C8A"} style={{ marginRight: 5 }} />
-                            <Text style={[styles.profileMatchButtonText, darkMode && styles.darkProfileMatchButtonText]}>Find offerers</Text>
-                          </TouchableOpacity>
-                        ) : null;
-
-                      const openWishResponses = () => {
-                        const wishDataForNavigation = {
-                          wish_uid: wish.profile_wish_uid,
-                          title: wish.helpNeeds,
-                          description: wish.details,
-                          bounty: wish.amount,
-                          cost: wish.cost,
-                          profile_wish_quantity: wish.profile_wish_quantity,
-                          profile_wish_image: wish.profile_wish_image,
-                          profile_wish_image_is_public: wish.profile_wish_image_is_public,
-                          profile_wish_start: wish.profile_wish_start,
-                          profile_wish_end: wish.profile_wish_end,
-                          profile_wish_location: wish.profile_wish_location,
-                          profile_wish_city: wish.profile_wish_city,
-                          profile_wish_state: wish.profile_wish_state,
-                          profile_wish_zip: wish.profile_wish_zip,
-                          profile_wish_mode: wish.profile_wish_mode,
-                          ...pickSeekingListingCommerceFields(wish),
-                          profile_wish_updated_at: wish.profile_wish_updated_at ?? wish.updated_at,
-                        };
-                        const profileDataForNavigation = {
-                          firstName: user.firstName,
-                          lastName: user.lastName,
-                          email: user.email,
-                          phone: user.phoneNumber,
-                          image: user.profileImage,
-                          tagLine: user.tagLine,
-                          city: user.city,
-                          state: user.state,
-                          emailIsPublic: user.emailIsPublic,
-                          phoneIsPublic: user.phoneIsPublic,
-                          imageIsPublic: user.imageIsPublic,
-                          tagLineIsPublic: user.tagLineIsPublic,
-                          locationIsPublic: user.locationIsPublic,
-                        };
-                        navigation.navigate("WishResponses", {
-                          wishData: wishDataForNavigation,
-                          profileData: profileDataForNavigation,
+                      const openWishDetail = () => {
+                        navigation.navigate("WishDetail", {
+                          wishData: {
+                            wish_uid: wish.profile_wish_uid,
+                            title: wish.helpNeeds,
+                            description: wish.details,
+                            bounty: wish.amount,
+                            cost: wish.cost,
+                            profile_wish_quantity: wish.profile_wish_quantity,
+                            profile_wish_image: wish.profile_wish_image,
+                            profile_wish_image_is_public: wish.profile_wish_image_is_public,
+                            profile_wish_start: wish.profile_wish_start,
+                            profile_wish_end: wish.profile_wish_end,
+                            profile_wish_location: wish.profile_wish_location,
+                            profile_wish_city: wish.profile_wish_city,
+                            profile_wish_state: wish.profile_wish_state,
+                            profile_wish_zip: wish.profile_wish_zip,
+                            profile_wish_mode: wish.profile_wish_mode,
+                            ...pickSeekingListingCommerceFields(wish),
+                            profile_wish_updated_at: wish.profile_wish_updated_at ?? wish.updated_at,
+                            moderation: wish.moderation,
+                            profile_wish_moderated: wish.profile_wish_moderated,
+                          },
+                          seeking: wish,
+                          profileData: {
+                            firstName: user.firstName,
+                            lastName: user.lastName,
+                            email: user.email,
+                            phone: user.phoneNumber,
+                            image: user.profileImage,
+                            tagLine: user.tagLine,
+                            city: user.city,
+                            state: user.state,
+                            emailIsPublic: user.emailIsPublic,
+                            phoneIsPublic: user.phoneIsPublic,
+                            imageIsPublic: user.imageIsPublic,
+                            tagLineIsPublic: user.tagLineIsPublic,
+                            locationIsPublic: user.locationIsPublic,
+                          },
                           profile_uid: profileUID,
+                          returnTo: "Profile",
                           profileState: { profile_uid: profileUID, returnTo, searchState },
                         });
                       };
-
                       const responseCount = Number(wish.wish_responses) || 0;
                       const responsesStat =
                         isCurrentUserProfile && wish.wish_responses !== undefined ? (
                           <TouchableOpacity
                             style={styles.ownerResponseStat}
-                            onPress={openWishResponses}
+                            onPress={() => {
+                              const wishDataForNavigation = {
+                                wish_uid: wish.profile_wish_uid,
+                                title: wish.helpNeeds,
+                                description: wish.details,
+                                bounty: wish.amount,
+                                cost: wish.cost,
+                                profile_wish_quantity: wish.profile_wish_quantity,
+                                profile_wish_image: wish.profile_wish_image,
+                                profile_wish_image_is_public: wish.profile_wish_image_is_public,
+                                profile_wish_start: wish.profile_wish_start,
+                                profile_wish_end: wish.profile_wish_end,
+                                profile_wish_location: wish.profile_wish_location,
+                                profile_wish_city: wish.profile_wish_city,
+                                profile_wish_state: wish.profile_wish_state,
+                                profile_wish_zip: wish.profile_wish_zip,
+                                profile_wish_mode: wish.profile_wish_mode,
+                                ...pickSeekingListingCommerceFields(wish),
+                                profile_wish_updated_at: wish.profile_wish_updated_at ?? wish.updated_at,
+                              };
+                              navigation.navigate("WishResponses", {
+                                wishData: wishDataForNavigation,
+                                profileData: {
+                                  firstName: user.firstName,
+                                  lastName: user.lastName,
+                                  email: user.email,
+                                  phone: user.phoneNumber,
+                                  image: user.profileImage,
+                                  tagLine: user.tagLine,
+                                  city: user.city,
+                                  state: user.state,
+                                  emailIsPublic: user.emailIsPublic,
+                                  phoneIsPublic: user.phoneIsPublic,
+                                  imageIsPublic: user.imageIsPublic,
+                                  tagLineIsPublic: user.tagLineIsPublic,
+                                  locationIsPublic: user.locationIsPublic,
+                                },
+                                profile_uid: profileUID,
+                                profileState: { profile_uid: profileUID, returnTo, searchState },
+                              });
+                            }}
                             activeOpacity={0.7}
                             accessibilityRole='button'
                             accessibilityLabel={`${responseCount} seeking ${responseCount === 1 ? "response" : "responses"}`}
@@ -3184,219 +3205,34 @@ const ProfileScreen = ({ route, navigation }) => {
                             <Text style={styles.ownerResponseStatLabel}>{responseCount === 1 ? "response" : "responses"}</Text>
                           </TouchableOpacity>
                         ) : null;
-
-                      const wishCardContent = (
-                        <>
-                          {isCurrentUserProfile && seekingModeratedBlocked ? <SeekingModerationBanner item={wish} darkMode={darkMode} /> : null}
-                          <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10, marginBottom: 8 }}>
-                            <ProfileSectionItemImage section='seeking' imageUri={wishImageUri} imageIsPublic={wish.profile_wish_image_is_public} size={56} darkMode={darkMode} />
-                            <View style={{ flex: 1, minWidth: 0 }}>
-                              <Text style={[styles.inputText, darkMode && styles.darkInputText, { fontWeight: "500", marginBottom: 2 }]}>{wish.helpNeeds || ""}</Text>
-                              {wish.details ? <Text style={[styles.inputText, darkMode && styles.darkInputText, { marginLeft: 0, color: "#666" }]}>{wish.details}</Text> : null}
-                            </View>
-                          </View>
-                          <SeekingCardDetails
-                            seeking={wish}
-                            darkMode={darkMode}
-                            metaTextStyle={[styles.inputText, styles.seekingMetaText, darkMode && styles.darkSeekingMetaText]}
-                            softSurfaceColor={capabilitySoftSurface}
-                            softLineColor={profileLineColor}
-                          />
-                        </>
-                      );
-
-                      const ownerNeedActions =
-                        isCurrentUserProfile && wishUid ? (
-                          <View style={[styles.offeringOwnerActions, darkMode && styles.offeringOwnerActionsDark]}>
-                            <PostOwnerStats kind='seeking' uid={wishUid} ownerUid={profileUID} variant='inline' extras={responsesStat} />
-                            <View style={styles.offeringOwnerActionsSpacer} />
-                            {findOfferersBtn}
-                            {canSeekingBeEdited(wish) ? (
-                              <>
-                                <TouchableOpacity
-                                  onPress={() => openEditNeed(wishUid)}
-                                  style={[styles.offeringOwnerActionButton, styles.offeringOwnerEditButton, darkMode && styles.offeringOwnerEditButtonDark]}
-                                  activeOpacity={0.8}
-                                  accessibilityRole='button'
-                                  accessibilityLabel='Edit seeking'
-                                >
-                                  <ProfileItemEditIcon size={18} tintColor={darkMode ? "#f0c0c0" : "#9e4545"} />
-                                </TouchableOpacity>
-                                <TouchableOpacity
-                                  onPress={() => deleteNeedFromProfile(wishUid, wish.helpNeeds || wish.profile_wish_title)}
-                                  style={[styles.offeringOwnerActionButton, styles.offeringOwnerDeleteButton, darkMode && styles.offeringOwnerDeleteButtonDark]}
-                                  activeOpacity={0.8}
-                                  accessibilityRole='button'
-                                  accessibilityLabel='Delete seeking'
-                                >
-                                  <Ionicons name='trash-outline' size={16} color={darkMode ? "#f87171" : "#dc2626"} />
-                                </TouchableOpacity>
-                              </>
-                            ) : null}
-                          </View>
-                        ) : null;
-
-                      const cardShellStyle = [
-                        styles.capabilityItemCard,
-                        darkMode && styles.capabilityItemCardDark,
-                        !darkMode && capabilityCardSurface ? { backgroundColor: capabilityCardSurface } : null,
-                        index > 0 && styles.capabilityItemCardSpacing,
-                        seekingTakenDown && (darkMode ? styles.darkTakenDownOfferingCard : styles.takenDownOfferingCard),
-                      ];
-
-                      const openWishDetail = () => {
-                        const wishData = {
-                          wish_uid: wish.profile_wish_uid,
-                          title: wish.helpNeeds,
-                          description: wish.details,
-                          bounty: wish.amount,
-                          cost: wish.cost,
-                          profile_wish_quantity: wish.profile_wish_quantity,
-                          profile_wish_image: wish.profile_wish_image,
-                          profile_wish_image_is_public: wish.profile_wish_image_is_public,
-                          profile_wish_start: wish.profile_wish_start,
-                          profile_wish_end: wish.profile_wish_end,
-                          profile_wish_location: wish.profile_wish_location,
-                          profile_wish_city: wish.profile_wish_city,
-                          profile_wish_state: wish.profile_wish_state,
-                          profile_wish_zip: wish.profile_wish_zip,
-                          profile_wish_mode: wish.profile_wish_mode,
-                          ...pickSeekingListingCommerceFields(wish),
-                          profile_wish_updated_at: wish.profile_wish_updated_at ?? wish.updated_at,
-                          moderation: wish.moderation,
-                          profile_wish_moderated: wish.profile_wish_moderated,
-                        };
-                        const profileData = {
-                          firstName: user.firstName,
-                          lastName: user.lastName,
-                          email: user.email,
-                          phone: user.phoneNumber,
-                          image: user.profileImage,
-                          tagLine: user.tagLine,
-                          city: user.city,
-                          state: user.state,
-                          emailIsPublic: user.emailIsPublic,
-                          phoneIsPublic: user.phoneIsPublic,
-                          imageIsPublic: user.imageIsPublic,
-                          tagLineIsPublic: user.tagLineIsPublic,
-                          locationIsPublic: user.locationIsPublic,
-                        };
-                        navigation.navigate("WishDetail", {
-                          wishData,
-                          profileData,
-                          profile_uid: profileUID,
-                          returnTo: "Profile",
-                          profileState: { profile_uid: profileUID, returnTo, searchState },
-                        });
-                      };
-
-                      const messageAboutSeekingBtn =
-                        routeProfileUID && !isCurrentUserProfile && !seekingModeratedBlocked ? (
-                          <View style={styles.offeringActionRow}>
-                            <View style={styles.offeringActionButtons}>
-                              <TouchableOpacity
-                                style={[styles.contextChatButton, styles.contextChatButtonInRow, darkMode && styles.darkContextChatButton]}
-                                activeOpacity={0.8}
-                                onPress={() => {
-                                  const seekingLabel = sanitizeText(wish.helpNeeds) || "Seeking";
-                                  navigation.navigate("Chat", {
-                                    other_uid: routeProfileUID || profileUID,
-                                    other_name: `${user.firstName} ${user.lastName}`.trim() || (user.emailIsPublic ? String(user.email || "").trim() : "") || "Chat",
-                                    other_image: user.profileImage && user.imageIsPublic ? user.profileImage : null,
-                                    reply_context: buildSeekingReplyContext({
-                                      label: `Need: ${seekingLabel}`,
-                                      profileWishUid: wish.profile_wish_uid,
-                                      draftText: `Hi! About "${seekingLabel}": `,
-                                    }),
-                                  });
-                                }}
-                                accessibilityRole='button'
-                                accessibilityLabel='Message about this need'
-                              >
-                                <Ionicons name='chatbubble-ellipses-outline' size={14} color='#fff' style={{ marginRight: 6 }} />
-                                <Text style={styles.contextChatButtonText}>Message</Text>
-                              </TouchableOpacity>
-                              <TouchableOpacity
-                                style={[styles.contextChatButton, styles.contextChatButtonInRow, styles.helpSeekingButton, darkMode && styles.darkHelpSeekingButton]}
-                                activeOpacity={0.8}
-                                onPress={() =>
-                                  setHelpModalSeeking({
-                                    uid: wish.profile_wish_uid,
-                                    title: sanitizeText(wish.helpNeeds) || "Seeking",
-                                  })
-                                }
-                                accessibilityRole='button'
-                                accessibilityLabel='I can help with this need'
-                              >
-                                <Ionicons name='hand-left-outline' size={14} color='#fff' style={{ marginRight: 6 }} />
-                                <Text style={styles.contextChatButtonText}>I can help</Text>
-                              </TouchableOpacity>
-                              <TouchableOpacity
-                                style={[styles.contextChatButton, styles.contextChatButtonInRow, styles.referSeekingButton, darkMode && styles.darkReferSeekingButton]}
-                                activeOpacity={0.8}
-                                onPress={() =>
-                                  setReferModalSeeking({
-                                    uid: wish.profile_wish_uid,
-                                    title: sanitizeText(wish.helpNeeds) || "Seeking",
-                                  })
-                                }
-                                accessibilityRole='button'
-                                accessibilityLabel='Refer someone for this need'
-                              >
-                                <Ionicons name='people-outline' size={14} color='#fff' style={{ marginRight: 6 }} />
-                                <Text style={styles.contextChatButtonText}>Refer Someone</Text>
-                              </TouchableOpacity>
-                            </View>
-                            <TouchableOpacity
-                              style={styles.offeringFlagButton}
-                              onPress={() =>
-                                setFlagModalSeeking({
-                                  uid: wish.profile_wish_uid,
-                                  title: sanitizeText(wish.helpNeeds) || "Seeking",
-                                })
-                              }
-                              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                              accessibilityLabel='Report seeking'
-                            >
-                              <Ionicons name='flag-outline' size={20} color={darkMode ? "#ff8a80" : "#B71C1C"} />
-                            </TouchableOpacity>
-                          </View>
-                        ) : null;
-
-                      if (routeProfileUID && !isCurrentUserProfile) {
-                        return (
-                          <View key={wishKey} style={cardShellStyle}>
-                            {seekingReorder}
-                            <TouchableOpacity activeOpacity={0.7} onPress={openWishDetail}>
-                              <View>{wishCardContent}</View>
-                            </TouchableOpacity>
-                            {messageAboutSeekingBtn}
-                          </View>
-                        );
-                      }
-
-                      if (isCurrentUserProfile && seekingTakenDown) {
-                        return (
-                          <TouchableOpacity
-                            key={wishKey}
-                            style={cardShellStyle}
-                            onPress={openWishDetail}
-                            activeOpacity={0.75}
-                            accessibilityRole='button'
-                            accessibilityLabel='View taken-down seeking post details'
-                          >
-                            {seekingReorder}
-                            {wishCardContent}
-                          </TouchableOpacity>
-                        );
-                      }
-
                       return (
-                        <View key={wishKey} style={cardShellStyle}>
-                          {seekingReorder}
-                          {wishCardContent}
-                          {ownerNeedActions}
-                        </View>
+                        <ProfileSeekingCard
+                          key={wishKey}
+                          wish={wish}
+                          profileUid={profileUID}
+                          profileData={user}
+                          darkMode={darkMode}
+                          isOwner={isCurrentUserProfile}
+                          showVisitorActions={!!routeProfileUID && !isCurrentUserProfile}
+                          cardSurface={capabilityCardSurface}
+                          softSurface={capabilitySoftSurface}
+                          softLineColor={profileLineColor}
+                          spaced={index > 0}
+                          reorder={seekingReorder}
+                          navigation={navigation}
+                          onHelp={setHelpModalSeeking}
+                          onRefer={setReferModalSeeking}
+                          onFlag={setFlagModalSeeking}
+                          onFindOfferers={setFindOfferersSeeking}
+                          onEdit={openEditNeed}
+                          onDelete={deleteNeedFromProfile}
+                          onOpenDetail={
+                            (routeProfileUID && !isCurrentUserProfile) || (isCurrentUserProfile && getSeekingModeratedState(wish) === MODERATED_TAKEN_DOWN)
+                              ? openWishDetail
+                              : undefined
+                          }
+                          responsesStat={responsesStat}
+                        />
                       );
                     })
                 ) : (

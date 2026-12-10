@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, Image, TouchableOpacity, StyleSheet, ActivityIndicator, Platform } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute } from "@react-navigation/native";
 import { API_BASE_URL, PROFILE_AVATARS_ENDPOINT } from "../apiConfig";
 import { fetchMiddleware as fetch } from "../utils/httpMiddleware";
 import { getSessionProfile } from "../utils/sessionProfile";
@@ -35,6 +35,7 @@ export default function ConnectionPathChain({
   style,
 }) {
   const navigation = useNavigation();
+  const route = useRoute();
   const { darkMode } = useDarkMode();
   const [pathUids, setPathUids] = useState([]);
   const [profilesByUid, setProfilesByUid] = useState({});
@@ -201,14 +202,20 @@ export default function ConnectionPathChain({
     (uid) => {
       const id = String(uid || "").trim();
       if (!id) return;
-      if (id === String(visitedUid || "").trim()) return;
-      if (id === String(viewerUid || "").trim()) {
-        navigation.navigate("Profile", { returnTo });
+      const selfId = String(viewerUid || "").trim();
+      const routeUid = String(route.params?.profile_uid || "").trim();
+      const currentUid = route.name === "Profile" ? routeUid || selfId : "";
+      if (currentUid && id === currentUid) return;
+      // Push a new Profile so the post (or the profile we came from) stays underneath and Back returns to it.
+      // navigate("Profile") would reuse the Profile already in the stack and drop this screen.
+      const backTo = route.name === "Profile" ? returnTo : route.name;
+      if (selfId && id === selfId) {
+        navigation.push("Profile", { fromConnection: true, returnTo: backTo });
         return;
       }
-      navigation.navigate("Profile", { profile_uid: id, returnTo });
+      navigation.push("Profile", { profile_uid: id, fromConnection: true, returnTo: backTo });
     },
-    [navigation, viewerUid, visitedUid, returnTo],
+    [navigation, route, viewerUid, returnTo],
   );
 
   if (!viewerUid || !visitedUid || viewerUid === visitedUid) return null;
@@ -216,7 +223,7 @@ export default function ConnectionPathChain({
   if (!loading && nodes.length < 2) return null;
 
   return (
-    <View style={[styles.wrap, darkMode && styles.darkWrap, style]} accessibilityRole='summary' accessibilityLabel='Connection path'>
+    <View style={[styles.wrap, darkMode && styles.darkWrap, style]} accessible={false}>
       <Text style={[styles.label, darkMode && styles.darkLabel]}>Connected through</Text>
       {loading && nodes.length < 2 ? (
         <ActivityIndicator size='small' color={darkMode ? "#aaa" : "#666"} style={{ marginVertical: 8 }} />
@@ -238,6 +245,9 @@ export default function ConnectionPathChain({
             const isDeleted = profile.isDeleted || deletedByUid[node.uid];
             const isSelf = node.uid === viewerUid || profile.isSelf;
             const isVisited = node.uid === visitedUid;
+            const routeUid = String(route.params?.profile_uid || "").trim();
+            const currentUid = route.name === "Profile" ? routeUid || String(viewerUid || "").trim() : "";
+            const isCurrent = !!currentUid && node.uid === currentUid;
             const uri = !isDeleted && profile.profileImage && String(profile.profileImage).trim() !== "" ? String(profile.profileImage) : null;
             const label = isDeleted
               ? DELETED_USER_LABEL
@@ -250,10 +260,12 @@ export default function ConnectionPathChain({
                 {index > 0 ? <View style={[styles.connector, darkMode && styles.darkConnector]} /> : null}
                 <TouchableOpacity
                   onPress={() => onPressUid(node.uid)}
-                  activeOpacity={isVisited || isDeleted ? 1 : 0.75}
-                  disabled={isVisited}
+                  activeOpacity={isCurrent || isDeleted ? 1 : 0.75}
+                  disabled={isDeleted || isCurrent}
                   accessibilityRole='button'
-                  accessibilityLabel={label}
+                  accessibilityLabel={isDeleted ? label : `Open ${label}'s profile`}
+                  accessibilityState={{ disabled: isDeleted || isCurrent }}
+                  hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                   style={styles.avatarPress}
                 >
                   <View

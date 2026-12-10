@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -9,6 +9,7 @@ import { CIRCLES_ENDPOINT } from "../apiConfig";
 import { fetchMiddleware as fetch } from "../utils/httpMiddleware";
 import { getHeaderColors } from "../config/headerColors";
 import { parseCircleReminderEnabled } from "../utils/circleReminder";
+import { setPostSaved } from "../utils/feedPost";
 
 /**
  * Connection path plus View / Message / Report (or guest sign-in).
@@ -26,6 +27,7 @@ export default function ProfileVisitorActions({
   onViewConnection,
   onReport,
   personalUrl = "",
+  saveItem = null,
   returnTo = "Profile",
   navigation,
 }) {
@@ -37,6 +39,13 @@ export default function ProfileVisitorActions({
   const [fetchedType, setFetchedType] = useState(null);
   const [fetchedCircleUid, setFetchedCircleUid] = useState(null);
   const [showFlag, setShowFlag] = useState(false);
+  const [saved, setSaved] = useState(!!saveItem?.saved);
+  const [saveMessage, setSaveMessage] = useState("");
+
+  useEffect(() => {
+    setSaved(!!saveItem?.saved);
+    setSaveMessage("");
+  }, [saveItem?.saved, saveItem?.uid]);
 
   const parentOwnsRelationship = typeof onViewConnection === "function";
   const relationship = parentOwnsRelationship ? existingRelationship : fetchedRelationship;
@@ -143,6 +152,20 @@ export default function ProfileVisitorActions({
     else setShowFlag(true);
   };
 
+  const toggleSave = async () => {
+    if (!saveItem?.uid) return;
+    const next = !saved;
+    setSaved(next);
+    setSaveMessage("");
+    try {
+      await setPostSaved({ kind: saveItem.kind || "seeking", uid: saveItem.uid }, next);
+      setSaveMessage(next ? "Saved. Find it under Saved in the Feed." : "Removed from Saved.");
+    } catch (e) {
+      setSaved(!next);
+      setSaveMessage(e?.message || "Couldn't update saved posts.");
+    }
+  };
+
   const relTypeTrim = relType ? String(relType).trim() : "";
   const hasAssignedRelationship = (relationship && relationship.circle_uid) || (!!relTypeTrim && relTypeTrim !== "." && relTypeTrim !== "null");
   const profileViewColors = getHeaderColors("profileView");
@@ -213,22 +236,39 @@ export default function ProfileVisitorActions({
               Message
             </Text>
           </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.pill, { backgroundColor: "#B71C1C" }]}
-            activeOpacity={0.85}
-            onPress={report}
-            accessibilityRole='button'
-            accessibilityLabel='Report profile'
-          >
-            <Ionicons name='flag-outline' size={14} color='#fff' style={styles.icon} />
-            <Text style={styles.pillText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
-              Report
-            </Text>
-          </TouchableOpacity>
+          {saveItem ? (
+            <TouchableOpacity
+              style={[styles.savePill, darkMode && styles.savePillDark, saved && styles.savePillOn]}
+              activeOpacity={0.85}
+              onPress={toggleSave}
+              accessibilityRole='button'
+              accessibilityLabel={saved ? "Remove from saved" : "Save"}
+            >
+              <Ionicons name={saved ? "heart" : "heart-outline"} size={15} color={saved ? "#E0245E" : "#9C45F7"} style={styles.icon} />
+              <Text style={[styles.saveText, saved && styles.saveTextOn]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                {saved ? "Saved" : "Save"}
+              </Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={[styles.pill, { backgroundColor: "#B71C1C" }]}
+              activeOpacity={0.85}
+              onPress={report}
+              accessibilityRole='button'
+              accessibilityLabel='Report profile'
+            >
+              <Ionicons name='flag-outline' size={14} color='#fff' style={styles.icon} />
+              <Text style={styles.pillText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                Report
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
       )}
 
-      {typeof onReport !== "function" ? (
+      {!!saveMessage ? <Text style={[styles.saveMessage, darkMode && styles.saveMessageDark]}>{saveMessage}</Text> : null}
+
+      {!saveItem && typeof onReport !== "function" ? (
         <FlagProfileModal visible={showFlag} onClose={() => setShowFlag(false)} targetUid={visitedUid} profileName={`${firstName} ${lastName}`.trim()} />
       ) : null}
     </View>
@@ -292,5 +332,43 @@ const styles = StyleSheet.create({
     fontSize: 13,
     textAlign: "center",
     flexShrink: 1,
+  },
+  savePill: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    borderRadius: 20,
+    minWidth: 0,
+    borderWidth: 1,
+    borderColor: "#9C45F7",
+    backgroundColor: "#fff",
+  },
+  savePillOn: {
+    borderColor: "#E0245E",
+  },
+  savePillDark: {
+    backgroundColor: "#1e1e1e",
+  },
+  saveText: {
+    color: "#9C45F7",
+    fontWeight: "600",
+    fontSize: 13,
+    textAlign: "center",
+    flexShrink: 1,
+  },
+  saveTextOn: {
+    color: "#E0245E",
+  },
+  saveMessage: {
+    fontSize: 12,
+    color: "#555",
+    textAlign: "center",
+    marginBottom: 4,
+  },
+  saveMessageDark: {
+    color: "#ccc",
   },
 });

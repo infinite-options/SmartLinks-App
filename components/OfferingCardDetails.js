@@ -1,7 +1,6 @@
 import React from "react";
 import { View, Text, StyleSheet, Platform, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useRoute } from "@react-navigation/native";
 import { formatDateTimeForDisplay } from "../utils/profileDateTime";
 import { formatExpertiseModeForDisplay } from "../utils/expertiseMode";
 import { getOfferingCardLayout, getOfferingListMetricColumns } from "../utils/offeringDisplayLines";
@@ -79,12 +78,7 @@ export default function OfferingCardDetails({
   const links = parseOfferingLinks(offering?.links ?? offering?.profile_expertise_links)
     .map((l) => ({ label: l.label.trim(), url: l.url.trim() }))
     .filter((l) => l.url);
-  // Opened from the Feed (or the map / a shared link): the facts card above already shows the place and
-  // In-Person / Online, so only the dates stay here. Opened anywhere else, everything shows as before.
-  const route = useRoute();
-  const placeShownAbove = variant === "detail" && !!route?.params?.feedItem;
-  const hasDates = !!(layout.whenWhere.start || layout.whenWhere.end);
-  const showWhenWhere = layout.whenWhere.hasContent && (!placeShownAbove || hasDates);
+  const showWhenWhere = layout.whenWhere.hasContent;
   const hasListContent = variant === "list" && (hasMetrics || showWhenWhere || hasFulfillment || links.length > 0);
   const hasDetailContent = variant === "detail" && (hasMetrics || showWhenWhere || hasFulfillment || links.length > 0);
   if (!hasListContent && !hasDetailContent) return null;
@@ -135,14 +129,14 @@ export default function OfferingCardDetails({
         softLineColor && !darkMode && variant === "list" ? { borderTopColor: softLineColor } : null,
       ]}
     >
-      {variant === "detail" ? <Text style={[styles.sectionHeader, darkMode && styles.sectionHeaderDark]}>{placeShownAbove ? "WHEN" : "WHEN AND WHERE"}</Text> : null}
+      {variant === "detail" ? <Text style={[styles.sectionHeader, darkMode && styles.sectionHeaderDark]}>WHEN AND WHERE</Text> : null}
       {layout.whenWhere.start || layout.whenWhere.end ? (
         <View style={styles.whenWhereLine}>
           <Ionicons name='calendar-outline' size={14} color={darkMode ? "#999" : "#666"} style={styles.lineIcon} />
           <Text style={rowTextStyle}>{scheduleText}</Text>
         </View>
       ) : null}
-      {!placeShownAbove && (layout.whenWhere.location || modeLabel) ? (
+      {layout.whenWhere.location || modeLabel ? (
         <View style={[styles.whenWhereLine, styles.whenWhereLocationRow, (layout.whenWhere.start || layout.whenWhere.end) && styles.whenWhereLineSpaced]}>
           {layout.whenWhere.location ? (
             <View style={styles.locationCluster}>

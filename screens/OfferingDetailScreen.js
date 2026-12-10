@@ -23,7 +23,6 @@ import {
 } from "../utils/offeringModeration";
 import { expertiseCartPersistedFields } from "../utils/offeringCartUtils";
 import { upsertExpertiseCartItem } from "../utils/expertiseCartStorage";
-import FeedPostContext from "../components/FeedPostContext";
 import { recordPostView } from "../utils/feedPost";
 
 const OfferingDetailScreenContent = ({ route, navigation }) => {
@@ -209,9 +208,7 @@ const OfferingDetailScreenContent = ({ route, navigation }) => {
       <SmartLinksBrandHeader screen='search' pageTitle='Offering' onBackPress={handleBack} rightButton={headerCartButton} />
 
       <SafeAreaView edges={["left", "right", "bottom"]} style={[styles.safeArea, { backgroundColor: pageBg }]}>
-      <ScrollView style={styles.container} contentContainerStyle={[styles.content, { backgroundColor: pageBg }]}>
-        {route.params?.feedItem ? <FeedPostContext item={route.params.feedItem} navigation={navigation} /> : null}
-
+      <ScrollView style={[styles.container, { backgroundColor: pageBg }]} contentContainerStyle={[styles.content, { backgroundColor: pageBg, flexGrow: 1 }]}>
         {!isOwnExpertise ? (
           <ProfileVisitorActions
             profile={profileData}
@@ -219,6 +216,15 @@ const OfferingDetailScreenContent = ({ route, navigation }) => {
             darkMode={darkMode}
             returnTo='OfferingDetail'
             navigation={navigation}
+            saveItem={
+              expertiseUid
+                ? {
+                    kind: "offering",
+                    uid: route.params?.feedItem?.uid || expertiseUid,
+                    saved: !!route.params?.feedItem?.saved,
+                  }
+                : null
+            }
           />
         ) : null}
 

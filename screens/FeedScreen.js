@@ -324,14 +324,16 @@ function PostCard({ item, mine, darkMode, onOpen, onPoster, onMessage, onRefer, 
   return (
     <TouchableOpacity onPress={onOpen} activeOpacity={PRESS_OPACITY} style={[styles.card, darkMode && styles.cardDark, item.viewed && styles.cardViewed]}>
       <View style={styles.cardTop}>
-        <TouchableOpacity style={styles.poster} activeOpacity={PRESS_OPACITY} onPress={onPoster} accessibilityRole='link' accessibilityLabel={`Open ${name}'s profile`}>
-          {item.profile_image ? (
-            <Image source={{ uri: item.profile_image }} style={styles.avatar} />
-          ) : (
-            <View style={[styles.avatar, styles.avatarEmpty]}>
-              <Ionicons name='person' size={18} color='#999' />
-            </View>
-          )}
+        <View style={styles.poster}>
+          <TouchableOpacity activeOpacity={PRESS_OPACITY} onPress={onPoster} accessibilityRole='link' accessibilityLabel={`Open ${name}'s profile`} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
+            {item.profile_image ? (
+              <Image source={{ uri: item.profile_image }} style={styles.avatar} />
+            ) : (
+              <View style={[styles.avatar, styles.avatarEmpty]}>
+                <Ionicons name='person' size={18} color='#999' />
+              </View>
+            )}
+          </TouchableOpacity>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={[styles.name, darkMode && styles.textLight]} numberOfLines={1}>
               {name}
@@ -346,7 +348,7 @@ function PostCard({ item, mine, darkMode, onOpen, onPoster, onMessage, onRefer, 
               </View>
             )}
           </View>
-        </TouchableOpacity>
+        </View>
         <View style={[styles.kindBadge, { backgroundColor: kindColors.bg }]}>
           <Text style={[styles.kindBadgeText, { color: kindColors.fg }]}>{KIND_LABEL[item.kind]}</Text>
         </View>
@@ -646,7 +648,12 @@ export default function FeedScreen({ navigation }) {
 
   // ---- card actions
   const keyOf = (item) => `${item.kind}-${item.uid}`;
-  const openPoster = (item) => navigation.navigate({ name: "Profile", params: { profile_uid: item.profile_uid }, merge: false });
+  const openPoster = (item) => {
+    const uid = String(item.profile_uid || "").trim();
+    if (!uid) return;
+    // Push so Back returns to the Feed. navigate() would reuse the Profile already under the Feed and drop this screen.
+    navigation.push("Profile", { profile_uid: uid, returnTo: "Feed", fromConnection: true });
+  };
   const message = (item) => messagePoster(navigation, item).catch(() => showNotice("Couldn't open the chat. Please try again."));
   const refer = async (item) => {
     try {

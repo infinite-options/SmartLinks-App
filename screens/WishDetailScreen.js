@@ -3,11 +3,17 @@ import React, { useState, useEffect } from "react";
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, TextInput, Platform, Image } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import PostHostCard from "../components/PostHostCard";
 import ReferralSearch from "../components/ReferralSearch";
 import BottomNavBar from "../components/BottomNavBar";
 import { useDarkMode } from "../contexts/DarkModeContext";
 import SmartLinksBrandHeader from "../components/SmartLinksBrandHeader";
+import ExperienceOverviewCard from "../components/ExperienceOverviewCard";
+import ProfileSeekingCard from "../components/ProfileSeekingCard";
+import ProfileVisitorActions from "../components/ProfileVisitorActions";
+import HelpSeekingModal from "../components/HelpSeekingModal";
+import ReferSeekingModal from "../components/ReferSeekingModal";
+import FindOfferersModal from "../components/FindOfferersModal";
+import { SL } from "../config/smartLinksTheme";
 import { getHeaderColor, getDarkModeHeaderColor } from "../config/headerColors";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { TRANSACTIONS_ENDPOINT, PROFILE_WISH_INFO_ENDPOINT, PROFILE_WISH_RESPONSE_ENDPOINT } from "../apiConfig";
@@ -16,13 +22,11 @@ import { buildSeekingCheckoutLineApiFields } from "../utils/seekingCheckoutApi";
 import { resolveProfileItemImageUri } from "../utils/resolveProfileItemImageUri";
 import ProfileSectionItemImage from "../components/ProfileSectionItemImage";
 import SeekingCardDetails from "../components/SeekingCardDetails";
-import DetailFlagButton, { detailActionRowStyle } from "../components/DetailFlagButton";
 import FlagSeekingModal from "../components/FlagSeekingModal";
 import SeekingModerationBanner from "../components/SeekingModerationBanner";
 import { useHeaderCart } from "../components/HeaderCartButton";
 import { recordWishMessageResponse } from "../utils/wishMessageResponse";
 import { wishResponseDisplayMessage } from "../utils/wishResponseMessage";
-import FeedPostContext from "../components/FeedPostContext";
 import { recordPostView } from "../utils/feedPost";
 import PostOwnerStats from "../components/PostOwnerStats";
 import {
@@ -51,6 +55,10 @@ const WishDetailScreenContent = ({ route, navigation }) => {
   const { wishData: initialWishData, profileData, profile_uid, searchState, returnTo, profileState } = route.params;
   const { darkMode } = useDarkMode();
   const { headerCartButton } = useHeaderCart(navigation, { returnTo: "Search", searchState });
+  const [sectionExpanded, setSectionExpanded] = useState(true);
+  const [helpOpen, setHelpOpen] = useState(route.params?.initialHelpType === "help");
+  const [referOpen, setReferOpen] = useState(route.params?.initialHelpType === "refer");
+  const [findOfferersOpen, setFindOfferersOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [currentProfileUid, setCurrentProfileUid] = useState(null);
   const [wishData, setWishData] = useState(initialWishData);
@@ -440,250 +448,83 @@ const WishDetailScreenContent = ({ route, navigation }) => {
     }
   };
 
+  const rawSeeking = route.params?.seeking || {};
+  const cardSeeking = {
+    ...wishData,
+    ...rawSeeking,
+    helpNeeds: rawSeeking.helpNeeds || wishData?.helpNeeds || wishData?.title || wishData?.profile_wish_title || "",
+    details: rawSeeking.details || wishData?.details || wishData?.description || "",
+    profile_wish_uid: rawSeeking.profile_wish_uid || wishData?.profile_wish_uid || wishData?.wish_uid,
+    profile_wish_moderated: wishData?.profile_wish_moderated ?? rawSeeking.profile_wish_moderated,
+    moderation: wishData?.moderation ?? rawSeeking.moderation,
+  };
+  const visitorProfile = {
+    ...(profileData || {}),
+    profileImage: profileData?.profileImage || profileData?.image || "",
+    phoneNumber: profileData?.phoneNumber || profileData?.phone || "",
+  };
+  const pageBg = darkMode ? "#1a1a1a" : "#D6E6FA";
+  const capabilityCardSurface = darkMode ? null : SL.pageBg;
+  const capabilitySoftSurface = darkMode ? null : SL.cardBg;
+
   return (
-    <SafeAreaView style={[styles.pageContainer, darkMode && styles.darkPageContainer]}>
-      {/* Header with Back Button */}
+    <View style={[styles.pageContainer, { backgroundColor: pageBg }]}>
       <SmartLinksBrandHeader screen='search' pageTitle='Seeking' onBackPress={handleBack} rightButton={headerCartButton} />
 
-      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-        {/* User MiniCard - Clickable */}
-        <TouchableOpacity
-          activeOpacity={0.7}
-          onPress={() => {
-            console.log("🏢 Navigating to Profile from MiniCard in WishDetail");
-            if (profile_uid) {
-              navigation.navigate("Profile", {
-                profile_uid: profile_uid,
-                returnTo: returnTo === "Profile" ? "WishDetail" : "WishDetail",
-                wishDetailState: {
-                  wishData,
-                  profileData,
-                  profile_uid,
-                  searchState,
-                  returnTo,
-                  profileState,
-                },
-              });
-            }
-          }}
-        >
-          <PostHostCard user={userForMiniCard} subtitle='Seeking' isOwn={isOwnWish} />
-        </TouchableOpacity>
-        {route.params?.feedItem ? <FeedPostContext item={route.params.feedItem} navigation={navigation} /> : null}
-        <PostOwnerStats kind='seeking' uid={wishUid} ownerUid={profile_uid} />
-
-        {/* Wish Description */}
-        <View
-          style={[
-            styles.card,
-            darkMode && styles.darkCard,
-            seekingTakenDown && (darkMode ? styles.darkTakenDownCard : styles.takenDownCard),
-          ]}
-        >
-          {isOwnWish && seekingModeratedBlocked ? <SeekingModerationBanner item={wishData} darkMode={darkMode} /> : null}
-
-          <Text style={[styles.cardTitle, darkMode && styles.darkCardTitle]}>Seeking Description</Text>
-
-          <ProfileSectionItemImage
-            section='seeking'
-            imageUri={resolveProfileItemImageUri(wishData?.profile_wish_image, profile_uid)}
-            imageIsPublic={wishData?.profile_wish_image_is_public}
-            size={180}
+      <SafeAreaView edges={["left", "right", "bottom"]} style={[styles.safeArea, { backgroundColor: pageBg }]}>
+      <ScrollView style={[styles.container, { backgroundColor: pageBg }]} contentContainerStyle={[styles.content, { backgroundColor: pageBg, flexGrow: 1 }]}>
+        {!isOwnWish ? (
+          <ProfileVisitorActions
+            profile={visitorProfile}
+            profileUid={profile_uid}
             darkMode={darkMode}
-            style={styles.wishHeroImage}
-            resizeMode='cover'
+            returnTo='WishDetail'
+            navigation={navigation}
+            saveItem={
+              wishUid
+                ? {
+                    kind: "seeking",
+                    uid: route.params?.feedItem?.uid || wishUid,
+                    saved: !!route.params?.feedItem?.saved,
+                  }
+                : null
+            }
           />
-
-          {wishData?.title && <Text style={[styles.wishTitle, darkMode && styles.darkWishTitle]}>{wishData.title}</Text>}
-
-          {wishData?.description && <Text style={[styles.wishDescription, darkMode && styles.darkWishDescription]}>{wishData.description}</Text>}
-
-          {/* Wish Details */}
-          {wishData?.details && (
-            <View style={styles.detailsContainer}>
-              <Text style={[styles.detailsTitle, darkMode && styles.darkDetailsTitle]}>Seeking Details</Text>
-              <Text style={[styles.detailsText, darkMode && styles.darkDetailsText]}>{wishData.details}</Text>
-            </View>
-          )}
-
-          <SeekingCardDetails seeking={wishData} darkMode={darkMode} />
-        </View>
-
-        {existingResponses.length > 0 && (
-          <View style={[styles.card, darkMode && styles.darkCard]}>
-            <Text style={[styles.cardTitle, darkMode && styles.darkCardTitle]}>
-              {existingResponses.length === 1 ? "Your Response" : "Your Responses"}
-              {existingResponses.length === 1 && existingResponses[0].wr_datetime ? ` · ${formatDateForDisplay(existingResponses[0].wr_datetime)}` : ""}
-            </Text>
-            {existingResponses.map((response, index) => (
-              <View
-                key={response.wish_response_uid || `${response.wr_datetime || "response"}-${index}`}
-                style={[styles.existingResponseEntry, index > 0 && styles.existingResponseEntryBorder, darkMode && index > 0 && styles.darkExistingResponseEntryBorder]}
-              >
-                {existingResponses.length > 1 && response.wr_datetime ? (
-                  <Text style={[styles.existingResponseDate, darkMode && styles.darkExistingResponseDate]}>{formatDateForDisplay(response.wr_datetime)}</Text>
-                ) : null}
-                <Text style={[styles.existingResponseType, darkMode && styles.darkExistingResponseType]}>{response.wr_type === "refer" ? "I am referring someone else" : "I can help"}</Text>
-                {(() => {
-                  const messageText = wishResponseDisplayMessage(response.wr_responder_note);
-                  return messageText ? (
-                    <Text style={[styles.existingResponseNote, darkMode && styles.darkExistingResponseNote]}>{messageText}</Text>
-                  ) : (
-                    <Text style={[styles.existingResponseNote, styles.existingResponseNoteMuted, darkMode && styles.darkExistingResponseNoteMuted]}>No message</Text>
-                  );
-                })()}
-              </View>
-            ))}
-          </View>
-        )}
-
-        {/* Help Type Selection */}
-        {!isOwnWish && !seekingModeratedBlocked ? (
-        <View style={[styles.card, darkMode && styles.darkCard]}>
-          <Text style={[styles.cardTitle, darkMode && styles.darkCardTitle]}>How I Can Help</Text>
-          <View style={styles.helpTypeOptions}>
-            <TouchableOpacity
-              style={[
-                styles.helpTypeOption,
-                darkMode && styles.darkHelpTypeOption,
-                helpType === "refer" && styles.helpTypeOptionSelected,
-                darkMode && helpType === "refer" && styles.darkHelpTypeOptionSelected,
-              ]}
-              onPress={() => setHelpType("refer")}
-            >
-              <Text
-                style={[
-                  styles.helpTypeOptionText,
-                  darkMode && styles.darkHelpTypeOptionText,
-                  helpType === "refer" && styles.helpTypeOptionTextSelected,
-                  darkMode && helpType === "refer" && styles.darkHelpTypeOptionTextSelected,
-                ]}
-              >
-                I am referring someone else
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.helpTypeOption,
-                darkMode && styles.darkHelpTypeOption,
-                helpType === "help" && styles.helpTypeOptionSelected,
-                darkMode && helpType === "help" && styles.darkHelpTypeOptionSelected,
-              ]}
-              onPress={() => setHelpType("help")}
-            >
-              <Text
-                style={[
-                  styles.helpTypeOptionText,
-                  darkMode && styles.darkHelpTypeOptionText,
-                  helpType === "help" && styles.helpTypeOptionTextSelected,
-                  darkMode && helpType === "help" && styles.darkHelpTypeOptionTextSelected,
-                ]}
-              >
-                I can help
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {helpType === "help" && (
-            <>
-              <TextInput
-                style={[styles.textInput, darkMode && styles.darkTextInput]}
-                placeholder='Explain why you are perfect for this gig...'
-                placeholderTextColor={darkMode ? "#888" : "#999"}
-                multiline
-                numberOfLines={6}
-                value={howICanHelp}
-                onChangeText={setHowICanHelp}
-                textAlignVertical='top'
-              />
-            </>
-          )}
-
-          {helpType === "refer" && (
-            <>
-              <Text style={[styles.cardTitle, darkMode && styles.darkCardTitle]}>Let me refer someone who can help</Text>
-              <Text style={[styles.searchSectionHeader, darkMode && styles.darkSearchSectionHeader]}>Search</Text>
-              <ReferralSearch
-                visible={true}
-                embedded={true}
-                onSelectUser={(user) => {
-                  setReferralFirstName(user.profile_personal_first_name || "");
-                  setReferralLastName(user.profile_personal_last_name || "");
-                  // Backend returns profile_email_id, profile_personal_email, etc.; populate from whatever is available
-                  const email = user.profile_email_id || user.profile_personal_email || user.user_email || user.email || "";
-                  const phone = user.profile_personal_phone_number || user.phone || user.phone_number || "";
-                  setReferralEmail(email);
-                  setReferralPhone(phone);
-                  setReferredProfileUid(user.profile_personal_uid || user.profile_uid || null);
-                }}
-                showNewUserButton={false}
-                hideEmptyState={true}
-                searchButtonColor={darkMode ? "#3D6B6C" : "#4F8A8B"}
-              />
-              <Text style={[styles.searchSectionHeader, darkMode && styles.darkSearchSectionHeader]}>Or enter details manually</Text>
-              <Text style={[styles.inputLabel, darkMode && styles.darkInputLabel]}>First Name</Text>
-              <TextInput
-                style={[styles.textInput, styles.singleLineInput, darkMode && styles.darkTextInput]}
-                placeholder='First Name'
-                placeholderTextColor={darkMode ? "#888" : "#999"}
-                value={referralFirstName}
-                onChangeText={(t) => {
-                  setReferralFirstName(t);
-                  setReferredProfileUid(null); // Clear when manually edited
-                }}
-              />
-              <Text style={[styles.inputLabel, darkMode && styles.darkInputLabel]}>Last Name</Text>
-              <TextInput
-                style={[styles.textInput, styles.singleLineInput, darkMode && styles.darkTextInput]}
-                placeholder='Last Name'
-                placeholderTextColor={darkMode ? "#888" : "#999"}
-                value={referralLastName}
-                onChangeText={(t) => {
-                  setReferralLastName(t);
-                  setReferredProfileUid(null);
-                }}
-              />
-              <Text style={[styles.inputLabel, darkMode && styles.darkInputLabel]}>Email Address</Text>
-              <TextInput
-                style={[styles.textInput, styles.singleLineInput, darkMode && styles.darkTextInput]}
-                placeholder='Email Address'
-                placeholderTextColor={darkMode ? "#888" : "#999"}
-                keyboardType='email-address'
-                autoCapitalize='none'
-                value={referralEmail}
-                onChangeText={(t) => {
-                  setReferralEmail(t);
-                  setReferredProfileUid(null);
-                }}
-              />
-              <Text style={[styles.inputLabel, darkMode && styles.darkInputLabel]}>Phone Number</Text>
-              <TextInput
-                style={[styles.textInput, styles.singleLineInput, darkMode && styles.darkTextInput]}
-                placeholder='Phone Number'
-                placeholderTextColor={darkMode ? "#888" : "#999"}
-                keyboardType='phone-pad'
-                value={referralPhone}
-                onChangeText={(t) => {
-                  setReferralPhone(t);
-                  setReferredProfileUid(null);
-                }}
-              />
-              <Text style={[styles.inputLabel, darkMode && styles.darkInputLabel]}>Note</Text>
-              <Text style={[styles.helperText, darkMode && styles.darkHelperText]}>This is why I think they would be perfect</Text>
-              <TextInput
-                style={[styles.textInput, darkMode && styles.darkTextInput]}
-                placeholder='This is why I think they would be perfect...'
-                placeholderTextColor={darkMode ? "#888" : "#999"}
-                multiline
-                numberOfLines={4}
-                value={referralNote}
-                onChangeText={setReferralNote}
-                textAlignVertical='top'
-              />
-            </>
-          )}
-        </View>
         ) : null}
+
+        <ExperienceOverviewCard
+          title='Seeking'
+          icon='locate'
+          iconColor={SL.orange}
+          iconBg={SL.orangeSoft}
+          expanded={sectionExpanded}
+          onToggle={() => setSectionExpanded((open) => !open)}
+          darkMode={darkMode}
+        >
+          <ProfileSeekingCard
+            wish={cardSeeking}
+            profileUid={profile_uid}
+            profileData={visitorProfile}
+            darkMode={darkMode}
+            isOwner={!!isOwnWish}
+            showVisitorActions={!isOwnWish}
+            cardSurface={capabilityCardSurface}
+            softSurface={capabilitySoftSurface}
+            navigation={navigation}
+            onHelp={() => setHelpOpen(true)}
+            onRefer={() => setReferOpen(true)}
+            onFlag={() => setShowFlagModal(true)}
+            onFindOfferers={() => setFindOfferersOpen(true)}
+            onResponses={() =>
+              navigation.navigate("WishResponses", {
+                wishData,
+                profileData,
+                profile_uid,
+                profileState,
+              })
+            }
+          />
+        </ExperienceOverviewCard>
 
         {isOwnWish || seekingModeratedBlocked ? (
           <View style={[styles.ownerActionsBlock, darkMode && styles.darkCard]}>
@@ -722,34 +563,23 @@ const WishDetailScreenContent = ({ route, navigation }) => {
               </View>
             ) : null}
           </View>
-        ) : (
-        <View style={detailActionRowStyle}>
-          <TouchableOpacity
-            style={[
-              styles.submitButton,
-              darkMode && styles.darkSubmitButton,
-              (loading || !helpType) && styles.submitButtonDisabled,
-            ]}
-            onPress={handleAccept}
-            disabled={loading || !helpType}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.submitButtonText}>{loading ? "Submitting..." : "Submit"}</Text>
-          </TouchableOpacity>
-          <DetailFlagButton onPress={() => setShowFlagModal(true)} disabled={!wishUid} />
-        </View>
-        )}
+        ) : null}
       </ScrollView>
 
-      <FlagSeekingModal
-        visible={showFlagModal}
-        onClose={() => setShowFlagModal(false)}
-        targetUid={wishUid}
-        seekingTitle={seekingTitle}
-      />
-
       <BottomNavBar navigation={navigation} />
-    </SafeAreaView>
+      </SafeAreaView>
+
+      <HelpSeekingModal visible={helpOpen} onClose={() => setHelpOpen(false)} wishUid={wishUid} seekingTitle={seekingTitle} />
+      <ReferSeekingModal visible={referOpen} onClose={() => setReferOpen(false)} wishUid={wishUid} seekingTitle={seekingTitle} />
+      <FindOfferersModal
+        visible={findOfferersOpen}
+        onClose={() => setFindOfferersOpen(false)}
+        seekingTitle={seekingTitle}
+        excludeProfileUid={profile_uid}
+        navigation={navigation}
+      />
+      <FlagSeekingModal visible={showFlagModal} onClose={() => setShowFlagModal(false)} targetUid={wishUid} seekingTitle={seekingTitle} />
+    </View>
   );
 };
 
@@ -761,6 +591,9 @@ const styles = StyleSheet.create({
   pageContainer: {
     flex: 1,
     backgroundColor: "#F5F5F5",
+  },
+  safeArea: {
+    flex: 1,
   },
   container: {
     flex: 1,
