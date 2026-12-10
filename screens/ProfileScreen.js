@@ -110,7 +110,7 @@ import {
   isSeekingModeratedBlocked,
   normalizeSeekingModeration,
 } from "../utils/seekingModeration";
-import { pickSeekingListingCommerceFields } from "../utils/wishResubmission";
+import { mapProfileWishToFormItem, mapWishFormToPayload, pickSeekingListingCommerceFields } from "../utils/wishResubmission";
 import {
   buildProfileModerationItem,
   getProfileModerationStatusLabel,
@@ -2413,6 +2413,45 @@ const ProfileScreen = ({ route, navigation }) => {
     }
   };
 
+  const moveNeedOnProfile = async (from, to) => {
+    if (!isCurrentUserProfile || !user?.wishes) return;
+    const visible = (user.wishes || []).filter((wish) => {
+      if (getSeekingModeratedState(wish) === MODERATED_ACKNOWLEDGED) return false;
+      if (isWishEnded(wish)) return false;
+      return wish.isPublic || isSeekingModeratedBlocked(wish);
+    });
+    if (to < 0 || to >= visible.length || from === to) return;
+
+    const reorderedVisible = [...visible];
+    const [moved] = reorderedVisible.splice(from, 1);
+    reorderedVisible.splice(to, 0, moved);
+    const visibleUids = new Set(reorderedVisible.map((w) => String(w.profile_wish_uid || "").trim()).filter(Boolean));
+    const rest = (user.wishes || []).filter((w) => !visibleUids.has(String(w.profile_wish_uid || "").trim()));
+    const nextWishes = [...reorderedVisible, ...rest];
+    const previousWishes = user.wishes;
+
+    setUser((prev) => (prev ? { ...prev, wishes: nextWishes } : prev));
+
+    try {
+      const formItems = nextWishes.map((w) => mapProfileWishToFormItem(w, profileUID));
+      const payload = new FormData();
+      payload.append("profile_uid", String(profileUID || "").trim());
+      payload.append("wishes_info", JSON.stringify(formItems.map(mapWishFormToPayload)));
+      const response = await fetch(`${ProfileScreenAPI}?profile_uid=${encodeURIComponent(String(profileUID || "").trim())}`, {
+        method: "PUT",
+        body: payload,
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) {
+        throw new Error(`Reorder failed (${response.status})`);
+      }
+    } catch (error) {
+      console.warn("[ProfileScreen] moveNeedOnProfile failed:", error);
+      setUser((prev) => (prev ? { ...prev, wishes: previousWishes } : prev));
+      Alert.alert("Error", "Could not update seeking order. Please try again.");
+    }
+  };
+
   const deleteCapabilityFromProfile = (expertiseUid, title) => {
     const uid = String(expertiseUid || "").trim();
     if (!uid || !isCurrentUserProfile) return;
@@ -3345,6 +3384,7 @@ const ProfileScreen = ({ route, navigation }) => {
               onAdd={isCurrentUserProfile ? openEditGiftRegistry : undefined}
               addLabel='Edit Gift Registry'
               darkMode={darkMode}
+              bare
             >
               {(() => {
                 const publicGifts = (user.giftRegistry || []).filter((entry) => entry.isPublic);
@@ -3431,6 +3471,7 @@ const ProfileScreen = ({ route, navigation }) => {
               onAdd={isCurrentUserProfile ? openNewEditNeed : undefined}
               addLabel='Add Seeking'
               darkMode={darkMode}
+              bare
             >
               {user.wishes &&
                 user.wishes.filter((wish) => {
@@ -3542,7 +3583,7 @@ const ProfileScreen = ({ route, navigation }) => {
                             seeking={wish}
                             darkMode={darkMode}
                             metaTextStyle={[styles.inputText, styles.seekingMetaText, darkMode && styles.darkSeekingMetaText]}
-                            softSurfaceColor={capabilitySoftSurface}
+                            softSurfaceColor={profileSoftSurface}
                             softLineColor={profileLineColor}
                           />
                         </>
@@ -3579,13 +3620,28 @@ const ProfileScreen = ({ route, navigation }) => {
                           </View>
                         ) : null;
 
+                      // White cards on the page background (2 layers), same as Capabilities.
                       const cardShellStyle = [
                         styles.capabilityItemCard,
+                        styles.capabilityItemCardOnPage,
                         darkMode && styles.capabilityItemCardDark,
-                        !darkMode && capabilityCardSurface ? { backgroundColor: capabilityCardSurface } : null,
-                        index > 0 && styles.capabilityItemCardSpacing,
                         seekingTakenDown && (darkMode ? styles.darkTakenDownOfferingCard : styles.takenDownOfferingCard),
                       ];
+                      const visibleWishCount = user.wishes.filter((item) => {
+                        if (getSeekingModeratedState(item) === MODERATED_ACKNOWLEDGED) return false;
+                        if (isWishEnded(item)) return false;
+                        return isCurrentUserProfile ? item.isPublic || isSeekingModeratedBlocked(item) : item.isPublic;
+                      }).length;
+                      const reorderControls =
+                        isCurrentUserProfile && visibleWishCount > 1 ? (
+                          <ReorderArrows index={index} count={visibleWishCount} onMove={moveNeedOnProfile} darkMode={darkMode} />
+                        ) : null;
+                      const wrapSeekingCard = (card) => (
+                        <View key={wishKey} style={index > 0 ? styles.capabilityItemCardSpacing : null}>
+                          {reorderControls}
+                          {card}
+                        </View>
+                      );
 
                       const openWishDetail = () => {
                         const wishData = {
@@ -3707,8 +3763,8 @@ const ProfileScreen = ({ route, navigation }) => {
                         ) : null;
 
                       if (routeProfileUID && !isCurrentUserProfile) {
-                        return (
-                          <View key={wishKey} style={cardShellStyle}>
+                        return wrapSeekingCard(
+                          <View style={cardShellStyle}>
                             <TouchableOpacity activeOpacity={0.7} onPress={openWishDetail}>
                               <View>{wishCardContent}</View>
                             </TouchableOpacity>
@@ -3718,9 +3774,8 @@ const ProfileScreen = ({ route, navigation }) => {
                       }
 
                       if (isCurrentUserProfile && seekingTakenDown) {
-                        return (
+                        return wrapSeekingCard(
                           <TouchableOpacity
-                            key={wishKey}
                             style={cardShellStyle}
                             onPress={openWishDetail}
                             activeOpacity={0.75}
@@ -3732,8 +3787,8 @@ const ProfileScreen = ({ route, navigation }) => {
                         );
                       }
 
-                      return (
-                        <View key={wishKey} style={cardShellStyle}>
+                      return wrapSeekingCard(
+                        <View style={cardShellStyle}>
                           {wishCardContent}
                           {ownerNeedActions}
                         </View>
@@ -5213,9 +5268,9 @@ const styles = StyleSheet.create({
   giftTable: {
     borderWidth: 1,
     borderColor: SL.cardBorder,
-    borderRadius: 8,
+    borderRadius: 18,
     overflow: "hidden",
-    backgroundColor: SL.pageBg,
+    backgroundColor: SL.cardBg,
     marginBottom: 8,
   },
   darkGiftTable: {
@@ -5232,7 +5287,7 @@ const styles = StyleSheet.create({
     backgroundColor: "transparent",
   },
   giftTableHeaderRow: {
-    backgroundColor: SL.cardBg,
+    backgroundColor: SL.pageBg,
     borderBottomColor: SL.cardBorder,
   },
   darkGiftTableHeaderRow: {
@@ -5240,7 +5295,7 @@ const styles = StyleSheet.create({
     borderBottomColor: "#404040",
   },
   giftTableRowAlt: {
-    backgroundColor: "rgba(255,255,255,0.35)",
+    backgroundColor: SL.pageBg,
   },
   darkGiftTableRowAlt: {
     backgroundColor: "rgba(255,255,255,0.04)",

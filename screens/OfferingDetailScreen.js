@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Platform, ActivityIndicator } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import PostHostCard from "../components/PostHostCard";
@@ -13,8 +12,8 @@ import { useDarkMode } from "../contexts/DarkModeContext";
 import { resolveProfileItemImageUri } from "../utils/resolveProfileItemImageUri";
 import { recordOfferingMessageResponse } from "../utils/offeringMessageResponse";
 import { buildOfferingReplyContext } from "../utils/chatReplyContext";
-import DetailFlagButton, { detailActionRowStyle } from "../components/DetailFlagButton";
 import FlagOfferingModal from "../components/FlagOfferingModal";
+import { SL } from "../config/smartLinksTheme";
 import OfferingModerationBanner from "../components/OfferingModerationBanner";
 import { useHeaderCart } from "../components/HeaderCartButton";
 import {
@@ -220,9 +219,48 @@ const OfferingDetailScreenContent = ({ route, navigation }) => {
     }
   };
 
+  const buyerActions = (
+    <View style={styles.offeringActionRow}>
+      <View style={styles.offeringActionButtons}>
+        <TouchableOpacity
+          style={[styles.pillButton, darkMode && styles.darkPillButton, !profile_uid && styles.actionDisabled]}
+          onPress={handleMessagePress}
+          disabled={!profile_uid}
+          activeOpacity={0.85}
+        >
+          <Ionicons name='chatbubble-ellipses-outline' size={14} color='#fff' style={styles.pillIcon} />
+          <Text style={styles.pillButtonText} numberOfLines={1}>
+            Message about this offering
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.pillButton, styles.cartPillButton, !expertiseUid && styles.actionDisabled]}
+          onPress={() => setShowCartModal(true)}
+          disabled={!expertiseUid}
+          activeOpacity={0.85}
+        >
+          <Ionicons name='cart-outline' size={14} color='#fff' style={styles.pillIcon} />
+          <Text style={styles.pillButtonText} numberOfLines={1}>
+            Add to Cart
+          </Text>
+        </TouchableOpacity>
+      </View>
+      <TouchableOpacity
+        style={styles.flagButton}
+        onPress={() => setShowFlagModal(true)}
+        disabled={!expertiseUid}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        accessibilityRole='button'
+        accessibilityLabel='Report offering'
+      >
+        <Ionicons name='flag-outline' size={20} color={darkMode ? "#ff8a80" : "#B71C1C"} />
+      </TouchableOpacity>
+    </View>
+  );
+
   return (
-    <SafeAreaView style={[styles.pageContainer, darkMode && styles.darkPageContainer]}>
-      <SmartLinksBrandHeader screen='search' pageTitle='Offering' onBackPress={handleBack} rightButton={headerCartButton} />
+    <View style={[styles.pageContainer, darkMode && styles.darkPageContainer]}>
+      <SmartLinksBrandHeader screen='profile' pageTitle='Offering' onBackPress={handleBack} rightButton={headerCartButton} />
 
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
         <TouchableOpacity
@@ -259,21 +297,21 @@ const OfferingDetailScreenContent = ({ route, navigation }) => {
         >
           {isOwnExpertise && offeringModeratedBlocked ? <OfferingModerationBanner item={expertiseData} darkMode={darkMode} /> : null}
 
-          <Text style={[styles.cardTitle, darkMode && styles.darkCardTitle]}>Offering Description</Text>
-
-          <ProfileSectionItemImage
-            section='offering'
-            imageUri={offeringImageUri}
-            imageIsPublic={expertiseData?.profile_expertise_image_is_public}
-            size={180}
-            darkMode={darkMode}
-            style={styles.heroImage}
-            resizeMode='cover'
-          />
-
-          {offeringTitle ? <Text style={[styles.offeringTitle, darkMode && styles.darkOfferingTitle]}>{offeringTitle}</Text> : null}
-
-          {expertiseData?.description ? <Text style={[styles.offeringDescription, darkMode && styles.darkOfferingDescription]}>{expertiseData.description}</Text> : null}
+          <View style={styles.offeringHead}>
+            <ProfileSectionItemImage
+              section='offering'
+              imageUri={offeringImageUri}
+              imageIsPublic={expertiseData?.profile_expertise_image_is_public}
+              size={56}
+              darkMode={darkMode}
+            />
+            <View style={styles.offeringHeadText}>
+              {offeringTitle ? <Text style={[styles.offeringTitle, darkMode && styles.darkOfferingTitle]}>{offeringTitle}</Text> : null}
+              {expertiseData?.description ? (
+                <Text style={[styles.offeringDescription, darkMode && styles.darkOfferingDescription]}>{expertiseData.description}</Text>
+              ) : null}
+            </View>
+          </View>
 
           {expertiseData?.details ? (
             <View style={styles.detailsContainer}>
@@ -282,77 +320,59 @@ const OfferingDetailScreenContent = ({ route, navigation }) => {
             </View>
           ) : null}
 
-          <OfferingCardDetails offering={expertiseData} darkMode={darkMode} variant='detail' />
-        </View>
+          <OfferingCardDetails
+            offering={expertiseData}
+            darkMode={darkMode}
+            variant='detail'
+            showSkedul
+            softSurfaceColor={darkMode ? null : SL.pageBg}
+          />
 
-        {isOwnExpertise || offeringModeratedBlocked ? (
-          <View style={styles.ownerActionsBlock}>
-            <Text style={[styles.ownNotice, darkMode && styles.darkOwnNotice]}>
-              {offeringAcknowledged
-                ? "You acknowledged this take-down. The offering has been removed from your profile."
-                : offeringTakenDown
-                  ? "This offering has been taken down. You can view details but cannot edit or sell it."
-                  : offeringModeratedBlocked
-                    ? "This offering is under moderation review. You can view details but cannot edit or sell it."
-                    : "You cannot purchase your own expertise."}
-            </Text>
-            {isOwnExpertise && canAcknowledge ? (
-              <View style={styles.moderationActionRow}>
-                <TouchableOpacity
-                  style={[styles.moderationActionButton, styles.acknowledgeButton, darkMode && styles.darkAcknowledgeButton, acknowledging && styles.actionDisabled]}
-                  onPress={handleAcknowledgeTakeDown}
-                  disabled={acknowledging}
-                  activeOpacity={0.85}
-                >
-                  {acknowledging ? (
-                    <ActivityIndicator size='small' color='#fff' style={styles.actionIcon} />
-                  ) : (
-                    <Ionicons name='checkmark-done-outline' size={17} color='#fff' style={styles.actionIcon} />
-                  )}
-                  <Text style={styles.actionButtonText} numberOfLines={1}>
-                    Acknowledge
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.moderationActionButton, styles.termsButton, darkMode && styles.darkTermsButton]}
-                  onPress={() => navigation.navigate("TermsAndConditions")}
-                  activeOpacity={0.85}
-                >
-                  <Ionicons name='document-text-outline' size={17} color='#fff' style={styles.actionIcon} />
-                  <Text style={styles.actionButtonText} numberOfLines={1}>
-                    Terms & Conditions
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            ) : null}
-          </View>
-        ) : (
-          <View style={detailActionRowStyle}>
-            <TouchableOpacity
-              style={[styles.actionButton, styles.messageButton, darkMode && styles.darkMessageButton, !profile_uid && styles.actionDisabled]}
-              onPress={handleMessagePress}
-              disabled={!profile_uid}
-              activeOpacity={0.85}
-            >
-              <Ionicons name='chatbubble-ellipses-outline' size={17} color='#fff' style={styles.actionIcon} />
-              <Text style={styles.actionButtonText} numberOfLines={1}>
-                Messaging
+          {isOwnExpertise || offeringModeratedBlocked ? (
+            <View style={styles.ownerActionsBlock}>
+              <Text style={[styles.ownNotice, darkMode && styles.darkOwnNotice]}>
+                {offeringAcknowledged
+                  ? "You acknowledged this take-down. The offering has been removed from your profile."
+                  : offeringTakenDown
+                    ? "This offering has been taken down. You can view details but cannot edit or sell it."
+                    : offeringModeratedBlocked
+                      ? "This offering is under moderation review. You can view details but cannot edit or sell it."
+                      : "You cannot purchase your own expertise."}
               </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.actionButton, styles.cartButton, darkMode && styles.darkCartButton, !expertiseUid && styles.actionDisabled]}
-              onPress={() => setShowCartModal(true)}
-              disabled={!expertiseUid}
-              activeOpacity={0.85}
-            >
-              <Ionicons name='cart-outline' size={20} color='#fff' style={styles.actionIcon} />
-              <Text style={styles.actionButtonText} numberOfLines={1}>
-                Add to Cart
-              </Text>
-            </TouchableOpacity>
-            <DetailFlagButton onPress={() => setShowFlagModal(true)} disabled={!expertiseUid} />
-          </View>
-        )}
+              {isOwnExpertise && canAcknowledge ? (
+                <View style={styles.moderationActionRow}>
+                  <TouchableOpacity
+                    style={[styles.moderationActionButton, styles.acknowledgeButton, darkMode && styles.darkAcknowledgeButton, acknowledging && styles.actionDisabled]}
+                    onPress={handleAcknowledgeTakeDown}
+                    disabled={acknowledging}
+                    activeOpacity={0.85}
+                  >
+                    {acknowledging ? (
+                      <ActivityIndicator size='small' color='#fff' style={styles.actionIcon} />
+                    ) : (
+                      <Ionicons name='checkmark-done-outline' size={17} color='#fff' style={styles.actionIcon} />
+                    )}
+                    <Text style={styles.actionButtonText} numberOfLines={1}>
+                      Acknowledge
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.moderationActionButton, styles.termsButton, darkMode && styles.darkTermsButton]}
+                    onPress={() => navigation.navigate("TermsAndConditions")}
+                    activeOpacity={0.85}
+                  >
+                    <Ionicons name='document-text-outline' size={17} color='#fff' style={styles.actionIcon} />
+                    <Text style={styles.actionButtonText} numberOfLines={1}>
+                      Terms & Conditions
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              ) : null}
+            </View>
+          ) : (
+            buyerActions
+          )}
+        </View>
         {!isOwnExpertise && (expertiseData?.profile_expertise_has_skedul || expertiseData?.profile_expertise_skedul_url) ? (
           <View style={styles.bookingNote}>
             <Ionicons name='calendar-outline' size={16} color={darkMode ? "#9cc4f0" : "#4A90E2"} style={styles.actionIcon} />
@@ -380,7 +400,7 @@ const OfferingDetailScreenContent = ({ route, navigation }) => {
       />
 
       <BottomNavBar navigation={navigation} />
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -405,36 +425,33 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   card: {
-    backgroundColor: "#fff",
-    padding: 20,
+    backgroundColor: SL.cardBg,
+    padding: 16,
     marginBottom: 15,
-    borderRadius: 12,
-    boxShadow: "0px 2px 4px rgba(0, 0, 0, 0.05)",
-    ...(Platform.OS !== "web" && { elevation: 2 }),
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: SL.cardBorder,
   },
-  cardTitle: {
-    fontSize: 18,
-    fontWeight: "bold",
-    marginBottom: 15,
-    color: "#333",
+  offeringHead: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    marginBottom: 8,
   },
-  heroImage: {
-    width: "100%",
-    height: 180,
-    borderRadius: 8,
-    marginBottom: 12,
+  offeringHeadText: {
+    flex: 1,
+    minWidth: 0,
   },
   offeringTitle: {
-    fontSize: 24,
-    fontWeight: "bold",
-    marginBottom: 10,
+    fontSize: 16,
+    fontWeight: "600",
+    marginBottom: 2,
     color: "#333",
   },
   offeringDescription: {
-    fontSize: 16,
+    fontSize: 15,
     color: "#666",
-    lineHeight: 24,
-    marginBottom: 12,
+    lineHeight: 22,
   },
   detailsContainer: {
     marginTop: 8,
@@ -454,34 +471,58 @@ const styles = StyleSheet.create({
     color: "#666",
     lineHeight: 20,
   },
-  actionButton: {
+  offeringActionRow: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    marginTop: 14,
+  },
+  offeringActionButtons: {
+    flex: 1,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 8,
+    minWidth: 0,
+  },
+  pillButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#AF52DE",
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    borderRadius: 16,
+  },
+  darkPillButton: {
+    backgroundColor: "#8f47b5",
+  },
+  cartPillButton: {
+    backgroundColor: "#009e98",
+  },
+  pillIcon: {
+    marginRight: 6,
+  },
+  pillButtonText: {
+    color: "#fff",
+    fontWeight: "600",
+    fontSize: 12,
+    flexShrink: 1,
+  },
+  flagButton: {
     justifyContent: "center",
-    paddingVertical: 10,
-    paddingHorizontal: 28,
-    borderRadius: 24,
+    alignItems: "center",
+    padding: 4,
+    flexShrink: 0,
   },
   actionIcon: {
     marginRight: 6,
-  },
-  messageButton: {
-    backgroundColor: "#AF52DE",
-  },
-  darkMessageButton: {
-    backgroundColor: "#8f47b5",
-  },
-  cartButton: {
-    backgroundColor: "#00C7BE",
-  },
-  darkCartButton: {
-    backgroundColor: "#009e98",
   },
   bookingNote: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    marginTop: -8,
+    marginTop: 4,
     marginBottom: 20,
     paddingHorizontal: 16,
   },
@@ -502,8 +543,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   ownerActionsBlock: {
-    marginTop: 4,
-    marginBottom: 20,
+    marginTop: 14,
   },
   ownNotice: {
     fontSize: 13,
@@ -547,6 +587,7 @@ const styles = StyleSheet.create({
   },
   darkCard: {
     backgroundColor: "#2d2d2d",
+    borderColor: "#404040",
   },
   takenDownCard: {
     backgroundColor: "#FFF5F5",
@@ -557,9 +598,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#3a2a2a",
     borderWidth: 1,
     borderColor: "#8B4545",
-  },
-  darkCardTitle: {
-    color: "#fff",
   },
   darkOfferingTitle: {
     color: "#fff",
