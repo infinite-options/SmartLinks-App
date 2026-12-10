@@ -19,6 +19,11 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import SmartLinksBrandHeader from "../components/SmartLinksBrandHeader";
 import BottomNavBar from "../components/BottomNavBar";
+import MicroCard from "../components/MicroCard";
+import ProfileVisitorActions from "../components/ProfileVisitorActions";
+import ExperienceOverviewCard from "../components/ExperienceOverviewCard";
+import { SL } from "../config/smartLinksTheme";
+import { isEventSaved, setEventSaved } from "../utils/savedEvents";
 import NameTagDialog from "../components/NameTagDialog";
 import EventCheckInModal from "../components/EventCheckInModal";
 import CheckInScanModal from "../components/CheckInScanModal";
@@ -50,16 +55,6 @@ import {
 } from "../utils/feedEvents";
 
 const EVENT_COLOR = "#C2185B";
-
-function Fact({ icon, text, darkMode }) {
-  if (!text) return null;
-  return (
-    <View style={[styles.fact, darkMode && styles.factDark]}>
-      <Ionicons name={icon} size={13} color={darkMode ? "#bbb" : "#666"} />
-      <Text style={[styles.factText, darkMode && styles.textMuted]}>{text}</Text>
-    </View>
-  );
-}
 
 /** Yes/no question that works on the web (window.confirm) and on phones (Alert). */
 function confirmAction(title, message, confirmLabel, onConfirm, destructive = false) {
@@ -114,6 +109,16 @@ export default function EventDetailScreen({ route, navigation }) {
   const [checkInOpen, setCheckInOpen] = useState(false); // host: the check-in screen is open
   const [qrNote, setQrNote] = useState(null); // { ok, text } after opening a check-in QR link
   const [scanOpen, setScanOpen] = useState(false); // guest: the check-in QR scanner is open
+  const [sectionExpanded, setSectionExpanded] = useState(true);
+  const [eventSaved, setEventSavedState] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    isEventSaved(eventUid).then((v) => !cancelled && setEventSavedState(v));
+    return () => {
+      cancelled = true;
+    };
+  }, [eventUid]);
 
   const isHost = !!event && !!myUid && String(event.event_host_uid || "") === myUid;
 
@@ -376,8 +381,8 @@ export default function EventDetailScreen({ route, navigation }) {
 
   const openProfile = (uid) => {
     if (!uid) return;
-    if (uid === myUid) navigation.navigate({ name: "Profile", params: {}, merge: false });
-    else navigation.navigate("Profile", { profile_uid: uid });
+    if (uid === myUid) navigation.push("Profile", { fromConnection: true, returnTo: "EventDetail" });
+    else navigation.push("Profile", { profile_uid: uid, fromConnection: true, returnTo: "EventDetail" });
   };
 
   const host = event ? [event.host_first_name, event.host_last_name].filter(Boolean).join(" ") || "SmartLinks360 member" : "";
@@ -395,10 +400,20 @@ export default function EventDetailScreen({ route, navigation }) {
   const site = externalSite(event); // where guests register right now ("" = here)
   const importedFrom = siteOfUrl(event?.event_external_url); // the event was imported from this site
   const showGroupPicker = !site && !isHost && !over && groups.length > 0 && event?.event_my_status !== "declined" && !(action?.disabled && !registeredHere);
+  const pageBg = darkMode ? "#1a1a1a" : "#D6E6FA";
+  const hostProfile = {
+    firstName: event?.host_first_name || "",
+    lastName: event?.host_last_name || "",
+    profileImage: event?.host_image || "",
+    imageIsPublic: !!event?.host_image,
+  };
+  const whereText = event?.event_location || (event?.event_is_online ? "Online" : "");
+  const visibilityText = event?.event_visibility === "connections" ? "Connections only" : "Public";
 
   return (
-    <SafeAreaView style={[styles.safe, darkMode && styles.safeDark]} edges={["top", "left", "right"]}>
+    <View style={[styles.page, { backgroundColor: pageBg }]}>
       <SmartLinksBrandHeader screen='events' pageTitle='Event' onBackPress={goBack} />
+      <SafeAreaView style={[styles.safe, { backgroundColor: pageBg }]} edges={["left", "right", "bottom"]}>
 
       {loading && !event ? (
         <ActivityIndicator style={{ marginTop: 40 }} color={EVENT_COLOR} />
@@ -408,50 +423,97 @@ export default function EventDetailScreen({ route, navigation }) {
           <Text style={[styles.muted, { marginTop: 8 }]}>This event isn't available any more.</Text>
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView style={{ flex: 1, backgroundColor: pageBg }} contentContainerStyle={[styles.content, { backgroundColor: pageBg, flexGrow: 1 }]}>
           {!!qrNote && (
             <View style={[styles.qrNote, { backgroundColor: qrNote.ok ? "#2E7D32" : EVENT_COLOR }]}>
               <Ionicons name={qrNote.ok ? "checkmark-circle" : "information-circle"} size={22} color='#fff' />
               <Text style={styles.qrNoteText}>{qrNote.text}</Text>
             </View>
           )}
-          {/* Host */}
-          <TouchableOpacity style={[styles.card, styles.hostRow, darkMode && styles.cardDark]} onPress={() => openProfile(event.event_host_uid)} activeOpacity={0.8}>
-            <Avatar uri={event.host_image} first={event.host_first_name} last={event.host_last_name} />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.hostName, darkMode && styles.textLight]}>{host}</Text>
-              <Text style={styles.muted}>{isHost ? "You're hosting" : "Host"}</Text>
-            </View>
-            <Ionicons name='chevron-forward' size={18} color='#aaa' />
+          <TouchableOpacity onPress={() => openProfile(event.event_host_uid)} activeOpacity={0.85} accessibilityRole='button' accessibilityLabel={`Open ${host}'s profile`}>
+            <MicroCard
+              user={hostProfile}
+              relationshipMeta={isHost ? "You're hosting" : "Host"}
+              headerAccessory={<Ionicons name='chevron-forward' size={18} color='#aaa' />}
+              avatarSize={48}
+              showRelationship={false}
+            />
           </TouchableOpacity>
 
-          {/* Quick facts */}
-          <View style={[styles.card, styles.facts, darkMode && styles.cardDark]}>
-            <Fact icon='time-outline' text={eventWhen(event.event_start, event.event_end)} darkMode={darkMode} />
-            <Fact icon={event.event_is_online ? "videocam-outline" : "location-outline"} text={event.event_location || (event.event_is_online ? "Online" : "")} darkMode={darkMode} />
-            <Fact icon={event.event_visibility === "connections" ? "people-outline" : "globe-outline"} text={event.event_visibility === "connections" ? "Connections only" : "Public"} darkMode={darkMode} />
-          </View>
+          <ProfileVisitorActions
+            profile={hostProfile}
+            profileUid={event.event_host_uid}
+            darkMode={darkMode}
+            returnTo='EventDetail'
+            navigation={navigation}
+            showPath={false}
+            saveReplacesConnection
+            saveItem={{
+              kind: "event",
+              uid: event.event_uid,
+              saved: eventSaved,
+              onToggle: async (next) => {
+                await setEventSaved(event.event_uid, next);
+                setEventSavedState(next);
+              },
+            }}
+          />
 
-          {/* The event */}
-          <View style={[styles.card, darkMode && styles.cardDark]}>
-            <View style={styles.rowBetween}>
-              <Text style={[styles.sectionTitle, darkMode && styles.textLight]}>Event Description</Text>
-              {isHost && (
-                <TouchableOpacity style={[styles.actionBtn, darkMode && styles.chipDark]} onPress={() => navigation.navigate("CreateEvent", { event_uid: event.event_uid })} accessibilityRole='button'>
+          <ExperienceOverviewCard
+            title='Event'
+            icon='calendar'
+            iconColor={EVENT_COLOR}
+            iconBg='#FCE4EC'
+            expanded={sectionExpanded}
+            onToggle={() => setSectionExpanded((open) => !open)}
+            darkMode={darkMode}
+            headerRight={
+              isHost ? (
+                <TouchableOpacity
+                  style={[styles.actionBtn, darkMode && styles.chipDark]}
+                  onPress={() => navigation.navigate("CreateEvent", { event_uid: event.event_uid })}
+                  accessibilityRole='button'
+                  accessibilityLabel='Edit event'
+                >
                   <Ionicons name='create-outline' size={16} color={EVENT_COLOR} />
-                  <Text style={[styles.actionText, darkMode && styles.textLight]}>Edit event</Text>
+                  <Text style={[styles.actionText, darkMode && styles.textLight]}>Edit</Text>
                 </TouchableOpacity>
+              ) : null
+            }
+          >
+          <View style={[styles.eventCard, darkMode && styles.eventCardDark]}>
+            <View style={styles.eventTop}>
+              {event.event_image ? (
+                <Image source={{ uri: event.event_image }} style={styles.thumb} resizeMode='cover' />
+              ) : (
+                <View style={[styles.thumb, styles.thumbEmpty, darkMode && styles.imageEmptyDark]}>
+                  <Ionicons name='calendar' size={28} color={darkMode ? "#777" : "#555"} />
+                </View>
               )}
+              <View style={styles.eventText}>
+                <Text style={[styles.title, darkMode && styles.textLight]}>{event.event_title}</Text>
+                {event.event_description ? <Text style={[styles.description, darkMode && styles.textMuted]}>{event.event_description}</Text> : null}
+              </View>
             </View>
-            {event.event_image ? (
-              <Image source={{ uri: event.event_image }} style={[styles.image, darkMode && styles.imageEmptyDark]} resizeMode='cover' />
-            ) : (
-              <View style={[styles.image, styles.imageEmpty, darkMode && styles.imageEmptyDark]}>
-                <Ionicons name='calendar' size={56} color={darkMode ? "#777" : "#555"} />
+
+            <Text style={[styles.whenHeader, darkMode && styles.textMuted]}>WHEN AND WHERE</Text>
+            {!!eventWhen(event.event_start, event.event_end) && (
+              <View style={styles.whenLine}>
+                <Ionicons name='time-outline' size={14} color={darkMode ? "#bbb" : "#666"} />
+                <Text style={[styles.whenText, darkMode && styles.textMuted]}>{eventWhen(event.event_start, event.event_end)}</Text>
               </View>
             )}
-            <Text style={[styles.title, darkMode && styles.textLight]}>{event.event_title}</Text>
-            {event.event_description ? <Text style={[styles.description, darkMode && styles.textMuted]}>{event.event_description}</Text> : null}
+            <View style={styles.whenLine}>
+              {!!whereText && (
+                <>
+                  <Ionicons name={event.event_is_online ? "videocam-outline" : "location-outline"} size={14} color={darkMode ? "#bbb" : "#666"} />
+                  <Text style={[styles.whenText, darkMode && styles.textMuted]}>{whereText}</Text>
+                </>
+              )}
+              <View style={[styles.modeBadge, darkMode && styles.factDark]}>
+                <Text style={[styles.modeBadgeText, darkMode && styles.textMuted]}>{visibilityText}</Text>
+              </View>
+            </View>
 
             {/* Online event: the join link, for the host and confirmed guests only (the server hides it from others) */}
             {!!event.event_is_online && !over && (
@@ -539,6 +601,7 @@ export default function EventDetailScreen({ route, navigation }) {
               )}
             </View>
           </View>
+          </ExperienceOverviewCard>
 
           {/* Guest, while check-in is open: scan the QR the host put up at the venue */}
           {!site && !isHost && !event.event_is_online && event.event_my_status === "confirmed" && checkInState(event) === "open" && (
@@ -832,12 +895,32 @@ export default function EventDetailScreen({ route, navigation }) {
 
       <BottomNavBar navigation={navigation} />
     </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  page: { flex: 1 },
   safe: { flex: 1, backgroundColor: "#f5f5f7" },
   safeDark: { backgroundColor: "#121212" },
+  eventCard: {
+    backgroundColor: SL.pageBg,
+    borderWidth: 1,
+    borderColor: SL.cardBorder,
+    borderRadius: 8,
+    padding: 12,
+    gap: 8,
+  },
+  eventCardDark: { backgroundColor: "#252525", borderColor: "#404040" },
+  eventTop: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  eventText: { flex: 1, minWidth: 0, gap: 4 },
+  thumb: { width: 56, height: 56, borderRadius: 8, backgroundColor: "#eee" },
+  thumbEmpty: { alignItems: "center", justifyContent: "center" },
+  whenHeader: { fontSize: 11, fontWeight: "700", letterSpacing: 0.4, color: "#888", marginTop: 4 },
+  whenLine: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
+  whenText: { fontSize: 13, color: "#444", flexShrink: 1 },
+  modeBadge: { marginLeft: "auto", backgroundColor: "#fff", borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 },
+  modeBadgeText: { fontSize: 12, fontWeight: "600", color: "#555" },
   content: { padding: 16, gap: 12, width: "100%", maxWidth: 1100, alignSelf: "center" },
   center: { alignItems: "center", marginTop: 60 },
   card: { backgroundColor: "#fff", borderRadius: 16, padding: 16, gap: 10 },
@@ -866,8 +949,8 @@ const styles = StyleSheet.create({
   qrNoteText: { color: "#fff", fontWeight: "700", flex: 1 },
   imageEmpty: { backgroundColor: "#eee", alignItems: "center", justifyContent: "center" },
   imageEmptyDark: { backgroundColor: "#2a2a2a" },
-  title: { fontSize: 24, fontWeight: "800", color: "#111" },
-  description: { fontSize: 15, color: "#444", lineHeight: 21 },
+  title: { fontSize: 16, fontWeight: "700", color: "#222" },
+  description: { fontSize: 14, color: "#555", lineHeight: 20 },
   goingRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 6, paddingTop: 12, borderTopWidth: 1, borderTopColor: "#f0f0f0" },
   goingRowDark: { borderTopColor: "#333" },
   goingText: { fontSize: 15, fontWeight: "600", color: "#222" },

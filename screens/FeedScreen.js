@@ -32,6 +32,7 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "@react-navigation/native";
+import { getSavedEventUids } from "../utils/savedEvents";
 import { Ionicons } from "@expo/vector-icons";
 import SmartLinksBrandHeader from "../components/SmartLinksBrandHeader";
 import BottomNavBar from "../components/BottomNavBar";
@@ -521,15 +522,15 @@ export default function FeedScreen({ navigation }) {
   );
 
   // Events (from the Events tab) shown among the posts. A failure just leaves them out.
-  // Everyone: upcoming events you may see. Mine: the events you host. Saved: none (events can't be saved).
+  // Everyone: upcoming events you may see. Mine: the events you host. Saved: upcoming events saved on this device.
   const loadEvents = useCallback(async () => {
     try {
-      if (scope === "saved") {
-        setEvents([]);
-        return;
-      }
-      const [list, me] = await Promise.all([fetchFeedEvents(scope === "mine" ? "mine" : "upcoming"), AsyncStorage.getItem("profile_uid")]);
-      setEvents(list);
+      const [list, me, savedUids] = await Promise.all([
+        fetchFeedEvents(scope === "mine" ? "mine" : "upcoming"),
+        AsyncStorage.getItem("profile_uid"),
+        scope === "saved" ? getSavedEventUids() : Promise.resolve(null),
+      ]);
+      setEvents(savedUids ? list.filter((ev) => savedUids.includes(String(ev.event_uid))) : list);
       setMyUid(String(me || "").trim());
     } catch (e) {
       console.warn("Feed: couldn't load events", e?.message || e);
@@ -724,7 +725,6 @@ export default function FeedScreen({ navigation }) {
   // (only Offering or only Seeking, distance, mode or offering-only filters). Search applies to them too.
   const showEvents =
     kinds.events &&
-    scope !== "saved" &&
     filters.maxMiles == null &&
     !filters.modes.length &&
     !OFFERING_FLAGS.some(([k]) => filters[k]) &&

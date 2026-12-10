@@ -28,6 +28,8 @@ export default function ProfileVisitorActions({
   onReport,
   personalUrl = "",
   saveItem = null,
+  saveReplacesConnection = false,
+  showPath = true,
   returnTo = "Profile",
   navigation,
 }) {
@@ -158,7 +160,8 @@ export default function ProfileVisitorActions({
     setSaved(next);
     setSaveMessage("");
     try {
-      await setPostSaved({ kind: saveItem.kind || "seeking", uid: saveItem.uid }, next);
+      if (typeof saveItem.onToggle === "function") await saveItem.onToggle(next);
+      else await setPostSaved({ kind: saveItem.kind || "seeking", uid: saveItem.uid }, next);
       setSaveMessage(next ? "Saved. Find it under Saved in the Feed." : "Removed from Saved.");
     } catch (e) {
       setSaved(!next);
@@ -177,9 +180,24 @@ export default function ProfileVisitorActions({
     referralProfileUid: visitedUid || undefined,
   };
 
+  const savePill = saveItem ? (
+    <TouchableOpacity
+      style={[styles.savePill, darkMode && styles.savePillDark, saved && styles.savePillOn]}
+      activeOpacity={0.85}
+      onPress={toggleSave}
+      accessibilityRole='button'
+      accessibilityLabel={saved ? "Remove from saved" : "Save"}
+    >
+      <Ionicons name={saved ? "heart" : "heart-outline"} size={15} color={saved ? "#E0245E" : "#9C45F7"} style={styles.icon} />
+      <Text style={[styles.saveText, saved && styles.saveTextOn]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+        {saved ? "Saved" : "Save"}
+      </Text>
+    </TouchableOpacity>
+  ) : null;
+
   return (
     <View style={styles.wrap}>
-      {!guest && viewerUid ? (
+      {showPath && !guest && viewerUid ? (
         <ConnectionPathChain
           viewerUid={viewerUid}
           visitedUid={visitedUid}
@@ -218,37 +236,30 @@ export default function ProfileVisitorActions({
         </View>
       ) : (
         <View style={styles.row}>
-          <TouchableOpacity
-            style={[styles.pill, { backgroundColor: connectionBtnBg }]}
-            activeOpacity={0.85}
-            onPress={openConnection}
-            accessibilityRole='button'
-            accessibilityLabel={hasAssignedRelationship ? "View Connection" : "Add Connection"}
-          >
-            <Ionicons name={hasAssignedRelationship ? "eye-outline" : "person-add-outline"} size={14} color='#fff' style={styles.icon} />
-            <Text style={styles.pillText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
-              {hasAssignedRelationship ? "View" : "Connect"}
-            </Text>
-          </TouchableOpacity>
+          {saveItem && saveReplacesConnection ? (
+            savePill
+          ) : (
+            <TouchableOpacity
+              style={[styles.pill, { backgroundColor: connectionBtnBg }]}
+              activeOpacity={0.85}
+              onPress={openConnection}
+              accessibilityRole='button'
+              accessibilityLabel={hasAssignedRelationship ? "View Connection" : "Add Connection"}
+            >
+              <Ionicons name={hasAssignedRelationship ? "eye-outline" : "person-add-outline"} size={14} color='#fff' style={styles.icon} />
+              <Text style={styles.pillText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                {hasAssignedRelationship ? "View" : "Connect"}
+              </Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity style={[styles.pill, styles.messagePill]} activeOpacity={0.8} onPress={openMessage} accessibilityRole='button' accessibilityLabel='Message'>
             <Ionicons name='chatbubble-ellipses-outline' size={14} color='#fff' style={styles.icon} />
             <Text style={styles.pillText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
               Message
             </Text>
           </TouchableOpacity>
-          {saveItem ? (
-            <TouchableOpacity
-              style={[styles.savePill, darkMode && styles.savePillDark, saved && styles.savePillOn]}
-              activeOpacity={0.85}
-              onPress={toggleSave}
-              accessibilityRole='button'
-              accessibilityLabel={saved ? "Remove from saved" : "Save"}
-            >
-              <Ionicons name={saved ? "heart" : "heart-outline"} size={15} color={saved ? "#E0245E" : "#9C45F7"} style={styles.icon} />
-              <Text style={[styles.saveText, saved && styles.saveTextOn]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
-                {saved ? "Saved" : "Save"}
-              </Text>
-            </TouchableOpacity>
+          {saveItem && !saveReplacesConnection ? (
+            savePill
           ) : (
             <TouchableOpacity
               style={[styles.pill, { backgroundColor: "#B71C1C" }]}
@@ -268,7 +279,7 @@ export default function ProfileVisitorActions({
 
       {!!saveMessage ? <Text style={[styles.saveMessage, darkMode && styles.saveMessageDark]}>{saveMessage}</Text> : null}
 
-      {!saveItem && typeof onReport !== "function" ? (
+      {(!saveItem || saveReplacesConnection) && typeof onReport !== "function" ? (
         <FlagProfileModal visible={showFlag} onClose={() => setShowFlag(false)} targetUid={visitedUid} profileName={`${firstName} ${lastName}`.trim()} />
       ) : null}
     </View>
