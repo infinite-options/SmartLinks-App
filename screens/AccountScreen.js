@@ -51,7 +51,7 @@ import { useSessionBusinesses } from "../contexts/SessionProfileContext";
 import { consolidateRestockItemsByProduct, restockReturnedItems, restockReturnedOfferingItems } from "../utils/purchaseService";
 import { isOfferingQtyUnlimited } from "../utils/profileOfferingShipping";
 // import { Picker } from '@react-native-picker/picker';
-import MiniCard from "../components/MiniCard";
+import MicroCard from "../components/MicroCard";
 import { mapBusinessToMiniCard } from "../utils/mapBusinessToMiniCard";
 import { parsePrice } from "../utils/priceUtils";
 import { formatChoiceLineText, getItemizedChoiceLines } from "../utils/selectedChoiceItems";
@@ -12048,14 +12048,14 @@ export default function AccountScreen({ navigation, route }) {
           ? personalProfileData && (
               <TouchableOpacity activeOpacity={0.7} onPress={handleAccountMiniCardPress}>
                 <View style={{ marginBottom: 16 }}>
-                  <MiniCard user={personalProfileData} />
+                  <MicroCard user={personalProfileData} showRelationship={false} showSocialLinks={false} showOnline />
                 </View>
               </TouchableOpacity>
             )
           : selectedBusinessFullData && (
               <TouchableOpacity activeOpacity={0.7} onPress={handleAccountMiniCardPress}>
                 <View style={{ marginBottom: 16 }}>
-                  <MiniCard business={selectedBusinessFullData} />
+                  <MicroCard business={selectedBusinessFullData} showRelationship={false} showSocialLinks={false} />
                 </View>
               </TouchableOpacity>
             )}

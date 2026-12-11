@@ -2548,7 +2548,7 @@ const ProfileScreen = ({ route, navigation }) => {
       {/* SmartLinks360 brand header */}
       <SmartLinksBrandHeader
         screen='profile'
-        pageTitle='Profile'
+        pageTitle={viewingOtherProfile ? "Profile View" : "Profile"}
         onBackPress={
           isGuestViewer
             ? undefined
@@ -2630,7 +2630,7 @@ const ProfileScreen = ({ route, navigation }) => {
                 : undefined
         }
         onSearchPress={isGuestViewer ? undefined : () => navigation.navigate("Search")}
-        onNotificationsPress={isGuestViewer ? undefined : () => navigation.navigate("Connect")}
+        onNotificationsPress={isGuestViewer || viewingOtherProfile ? undefined : () => navigation.navigate("Connect")}
         onSettingsPress={isGuestViewer ? undefined : () => navigation.navigate("Settings")}
         notificationCount={hasUnread ? unreadMessageCount || 1 : 0}
         rightExtra={

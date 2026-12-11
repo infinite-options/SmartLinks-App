@@ -83,6 +83,7 @@ if (!isWeb) {
 import BottomNavBar from "../components/BottomNavBar";
 import SmartLinksBrandHeader from "../components/SmartLinksBrandHeader";
 import { SL, getScreenTheme } from "../config/smartLinksTheme";
+import { EDIT_PROFILE_PILL, EDIT_PROFILE_PILL_TEXT } from "../utils/editProfileFormChrome";
 import QRCode from "react-native-qrcode-svg";
 import { useDarkMode } from "../contexts/DarkModeContext";
 import { useUnread } from "../contexts/UnreadContext";
@@ -2428,8 +2429,7 @@ export default function SettingsScreen() {
             </>
           )}
 
-          {/* Bottom Logout Button - Styled like Submit button */}
-          <TouchableOpacity style={[styles.bottomLogoutButton, darkMode && styles.darkBottomLogoutButton]} onPress={handleLogout}>
+          <TouchableOpacity style={[styles.bottomLogoutButton, darkMode && styles.darkBottomLogoutButton]} onPress={handleLogout} activeOpacity={0.8} accessibilityRole='button'>
             <Text style={[styles.bottomLogoutText, darkMode && styles.darkBottomLogoutText]}>Log out</Text>
           </TouchableOpacity>
 
@@ -3219,11 +3219,14 @@ const styles = StyleSheet.create({
     color: COLORS.lightQuaternaryText,
   },
   bottomLogoutButton: {
-    backgroundColor: "#4B2E83",
-    paddingVertical: 12,
-    paddingHorizontal: 30,
-    borderRadius: 25,
-    minWidth: 100,
+    ...EDIT_PROFILE_PILL,
+    paddingVertical: 8,
+    paddingHorizontal: 18,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: SL.cardBorder,
+    backgroundColor: SL.cardBg,
+    minWidth: 96,
     alignItems: "center",
     justifyContent: "center",
     alignSelf: "center",
@@ -3231,15 +3234,16 @@ const styles = StyleSheet.create({
     marginBottom: 30,
   },
   darkBottomLogoutButton: {
-    backgroundColor: "#4B2E83",
+    backgroundColor: "#2d2d2d",
+    borderColor: "#404040",
   },
   bottomLogoutText: {
-    color: "#fff",
-    fontSize: 16,
-    fontWeight: "bold",
+    ...EDIT_PROFILE_PILL_TEXT,
+    fontSize: 13,
+    color: "#374151",
   },
   darkBottomLogoutText: {
-    color: "#fff",
+    color: "#e5e7eb",
   },
   qrModalBox: {
     backgroundColor: COLORS.lightModalBackground,

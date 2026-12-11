@@ -219,7 +219,7 @@ function shortLabelFor(degrees, circleTypes, { cumulative = true } = {}) {
   let degreeLabel = null;
   if (hasDegrees) {
     if (cumulative) {
-      degreeLabel = `Level ${Math.max(...degrees)} or closer`;
+      degreeLabel = `Level ${Math.max(...degrees)}`;
     } else {
       degreeLabel = degrees.map((d) => `${d}${d === 1 ? "st" : d === 2 ? "nd" : "rd"}`).join("+") + " Degree";
     }
@@ -294,7 +294,9 @@ export default function ConnectionVisibilityPicker({
       ? !isHidden
         ? "Visible"
         : "Show"
-      : `Visible: ${audienceSummary}`;
+      : currentDegrees.length > 0
+        ? audienceSummary
+        : `Visible: ${audienceSummary}`;
 
   return (
     <>
