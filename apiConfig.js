@@ -308,7 +308,8 @@ export const EVENTS_ENDPOINT = `${API_BASE_URL}/api/v1/events`;
 /** POST (Bearer) { luma_url } → { title, description, location, start, end (ISO UTC, "" if none), image_source } to prefill the create form.
  *  Event times are ISO-8601 UTC on every events endpoint ("2026-11-21T02:30:00Z").
  *  Meetup: POST /api/v1/events/import/meetup { meetup_url }
- *  Google: POST /api/v1/events/import/google { google_url } (calendar.app.google short links OK) */
+ *  Google: POST /api/v1/events/import/google { google_url } (calendar.app.google short links OK)
+ *  Eventbrite: POST /api/v1/events/import/eventbrite { eventbrite_url } */
 export const EVENTS_LUMA_IMPORT_ENDPOINT = `${API_BASE_URL}/api/v1/events/import`;
 
 /** GET /:blocker_uid — list of blocked users; POST/DELETE body: { blocked_uid } (blocker from JWT) */

@@ -20,6 +20,7 @@ import {
   deleteEvent,
   siteOfUrl,
   eventGroups,
+  importEventbriteEvent,
   importGoogleEvent,
   importLumaEvent,
   importMeetupEvent,
@@ -365,7 +366,7 @@ export default function EventsSection({ darkMode = false, onInputFocus }) {
   };
 
   const handleImport = async (source) => {
-    const name = source === "meetup" ? "Meetup" : source === "google" ? "Google" : "Luma";
+    const name = source === "meetup" ? "Meetup" : source === "google" ? "Google" : source === "eventbrite" ? "Eventbrite" : "Luma";
     if (!lumaUrl.trim()) {
       setLumaMessage(
         source === "google"
@@ -380,9 +381,11 @@ export default function EventsSection({ darkMode = false, onInputFocus }) {
       const data =
         source === "meetup"
           ? await importMeetupEvent(lumaUrl.trim())
-          : source === "google"
-            ? await importGoogleEvent(lumaUrl.trim())
-            : await importLumaEvent(lumaUrl.trim());
+          : source === "eventbrite"
+            ? await importEventbriteEvent(lumaUrl.trim())
+            : source === "google"
+              ? await importGoogleEvent(lumaUrl.trim())
+              : await importLumaEvent(lumaUrl.trim());
       const start = importTimeToLocalStored(data.start) || utcIsoToLocalStored(data.start);
       const end = importTimeToLocalStored(data.end) || utcIsoToLocalStored(data.end);
       setForm((prev) => ({
@@ -393,7 +396,7 @@ export default function EventsSection({ darkMode = false, onInputFocus }) {
         start,
         end,
         image: data.image_source ? { uri: data.image_source, remote: true } : prev.image,
-        // Luma/Meetup keep external registration; Google Calendar links are for details only.
+        // Luma/Meetup/Eventbrite keep external registration; Google Calendar links are for details only.
         externalUrl: source === "google" ? prev.externalUrl : data.source_url || prev.externalUrl,
         registerExternal: source === "google" ? prev.registerExternal : data.source_url ? true : prev.registerExternal,
       }));
@@ -562,7 +565,7 @@ export default function EventsSection({ darkMode = false, onInputFocus }) {
         <Text style={[formStyles.sectionTitle, darkMode && formStyles.darkSectionTitle]}>Import (optional)</Text>
         <TextInput
           style={[formStyles.fieldInput, darkMode && formStyles.darkFieldInput]}
-          placeholder='luma.com/…, meetup.com/…/events/…, or calendar.app.google/…'
+          placeholder='luma.com/…, meetup.com/…/events/…, eventbrite.com/e/…, or calendar.app.google/…'
           {...editProfilePlaceholderProps(darkMode)}
           value={lumaUrl}
           onChangeText={setLumaUrl}
@@ -574,6 +577,7 @@ export default function EventsSection({ darkMode = false, onInputFocus }) {
           {[
             ["luma", "Import from Luma", "download-outline"],
             ["meetup", "Import from Meetup", "download-outline"],
+            ["eventbrite", "Import from Eventbrite", "ticket-outline"],
             ["google", "Import from Google", "logo-google"],
           ].map(([source, label, icon]) => (
             <TouchableOpacity key={source} style={[styles.chip, darkMode && styles.chipDark, !!lumaLoading && styles.disabled]} onPress={() => handleImport(source)} disabled={!!lumaLoading} activeOpacity={0.8}>

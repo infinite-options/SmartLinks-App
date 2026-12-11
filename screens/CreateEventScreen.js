@@ -1,7 +1,7 @@
 /**
  * Create an event from the Feed's "+ Event" button, or edit one (route.params.event_uid, from the Event page's
  * "Edit event"). Same fields and rules as the Events tab's Create Event form (EventsScreen), saved through the
- * same API (POST /api/v1/events, PUT /api/v1/events/<uid>). Details can be filled in from a Luma or Meetup link.
+ * same API (POST /api/v1/events, PUT /api/v1/events/<uid>). Details can be filled in from a Luma, Meetup, Eventbrite or Google Calendar link.
  * Groups (e.g. Recruiter / Attendee) let guests pick a group when they register; name tags show it.
  * After saving it goes back to where it was opened from, which reloads.
  */
@@ -21,6 +21,7 @@ import {
   siteOfUrl,
   eventGroups,
   fetchEvent,
+  importEventbriteEvent,
   importGoogleEvent,
   importLumaEvent,
   importMeetupEvent,
@@ -106,8 +107,8 @@ export default function CreateEventScreen({ navigation, route }) {
   const [loadingEvent, setLoadingEvent] = useState(!!editUid && !startCached);
   const [loadError, setLoadError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [lumaUrl, setLumaUrl] = useState(""); // the import link (Luma or Meetup)
-  const [lumaLoading, setLumaLoading] = useState(null); // "luma" | "meetup" while importing
+  const [lumaUrl, setLumaUrl] = useState(""); // the import link (Luma, Meetup, Eventbrite or Google)
+  const [lumaLoading, setLumaLoading] = useState(null); // "luma" | "meetup" | "eventbrite" | "google" while importing
   const [lumaMessage, setLumaMessage] = useState("");
   const [groupInput, setGroupInput] = useState("");
   const [activePicker, setActivePicker] = useState(null); // { field: "start" | "end", mode: "date" | "time" }
@@ -233,9 +234,9 @@ export default function CreateEventScreen({ navigation, route }) {
     }
   };
 
-  // Fill the form from a public Luma, Meetup, or Google Calendar link. Nothing is saved until Create / Save.
+  // Fill the form from a public Luma, Meetup, Eventbrite, or Google Calendar link. Nothing is saved until Create / Save.
   const handleImport = async (source) => {
-    const name = source === "meetup" ? "Meetup" : source === "google" ? "Google" : "Luma";
+    const name = source === "meetup" ? "Meetup" : source === "google" ? "Google" : source === "eventbrite" ? "Eventbrite" : "Luma";
     if (!lumaUrl.trim()) {
       setLumaMessage(
         source === "google"
@@ -250,9 +251,11 @@ export default function CreateEventScreen({ navigation, route }) {
       const data =
         source === "meetup"
           ? await importMeetupEvent(lumaUrl.trim())
-          : source === "google"
-            ? await importGoogleEvent(lumaUrl.trim())
-            : await importLumaEvent(lumaUrl.trim());
+          : source === "eventbrite"
+            ? await importEventbriteEvent(lumaUrl.trim())
+            : source === "google"
+              ? await importGoogleEvent(lumaUrl.trim())
+              : await importLumaEvent(lumaUrl.trim());
       const start = importTimeToLocalStored(data.start) || utcIsoToLocalStored(data.start);
       const end = importTimeToLocalStored(data.end) || utcIsoToLocalStored(data.end);
       setForm((prev) => ({
@@ -475,7 +478,7 @@ export default function CreateEventScreen({ navigation, route }) {
                 <Text style={[formStyles.sectionTitle, darkMode && formStyles.darkSectionTitle]}>Import (optional)</Text>
                 <TextInput
                   style={[formStyles.fieldInput, darkMode && formStyles.darkFieldInput]}
-                  placeholder='luma.com/…, meetup.com/…/events/…, or calendar.app.google/…'
+                  placeholder='luma.com/…, meetup.com/…/events/…, eventbrite.com/e/…, or calendar.app.google/…'
                   placeholderTextColor={placeholderColor}
                   value={lumaUrl}
                   onChangeText={setLumaUrl}
@@ -487,6 +490,7 @@ export default function CreateEventScreen({ navigation, route }) {
                   {[
                     ["luma", "Import from Luma", "download-outline"],
                     ["meetup", "Import from Meetup", "download-outline"],
+                    ["eventbrite", "Import from Eventbrite", "ticket-outline"],
                     ["google", "Import from Google", "logo-google"],
                   ].map(([source, label, icon]) => (
                     <TouchableOpacity
