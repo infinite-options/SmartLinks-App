@@ -1398,10 +1398,10 @@ export default function App() {
         token: (token) => token,
       },
     },
-    // Public vanity URLs: smartlinks360.com/ec/{profile_personal_url}
+    // Public vanity URLs: smartlinks360.com/sl/{profile_personal_url}
     // returnTo / searchState stay as in-memory nav params only (not in the public URL).
     Profile: {
-      path: "ec/:profile_personal_url",
+      path: "sl/:profile_personal_url",
       parse: {
         profile_personal_url: (v) => normalizePersonalUrl(v),
       },
@@ -1560,16 +1560,16 @@ export default function App() {
       };
       try {
         // IMPORTANT: return a root-absolute path (leading `/`). history.pushState treats
-        // `ec/slug` as relative to the current URL, so from `/ec/old` it becomes `/ec/ec/slug`.
+        // `sl/slug` as relative to the current URL, so from `/sl/old` it becomes `/sl/sl/slug`.
         const route = state?.routes?.[state.index];
         if (route?.name === "Profile") {
           const personalUrl = normalizePersonalUrl(route.params?.profile_personal_url);
           if (personalUrl) {
-            return `/ec/${personalUrl}`;
+            return `/sl/${personalUrl}`;
           }
           // Viewing someone else by uid only — do NOT emit /profile?profile_uid=…
           // (that caused a visible flash before ProfileScreen setParams the vanity slug).
-          // Keep the previous screen's URL until /ec/:slug is known.
+          // Keep the previous screen's URL until /sl/:slug is known.
           const profileUid = String(route.params?.profile_uid || "").trim();
           if (profileUid && state.index > 0) {
             const priorState = {
@@ -1645,7 +1645,7 @@ export default function App() {
       "Settings",
       "ScanLanding",
       "ConnectWithMe",
-      "Profile", // public /ec/:slug vanity profiles for logged-out viewers
+      "Profile", // public /sl/:slug vanity profiles for logged-out viewers
       "EveryCircleMap",
       "PrivacyPolicy",
       "TermsAndConditions",
@@ -1674,7 +1674,7 @@ export default function App() {
       "HowItWorksScreen",
       "ScanLanding",
       "ConnectWithMe",
-      "Profile", // public /ec/:slug vanity profiles for logged-out viewers
+      "Profile", // public /sl/:slug vanity profiles for logged-out viewers
       "EveryCircleMap",
       "BusinessProfile",
     ];

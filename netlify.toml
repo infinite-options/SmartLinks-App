@@ -18,6 +18,17 @@
 # Apple Sign in with Apple: POSTs to Return URL (form_post). netlify/edge-functions/apple-callback.js
 # turns that into a GET so the SPA and expo-web-browser can complete the session.
 
+# Universal Links / Android App Links: verifiers require JSON served without redirects.
+[[headers]]
+  for = "/.well-known/apple-app-site-association"
+  [headers.values]
+    Content-Type = "application/json"
+
+[[headers]]
+  for = "/.well-known/assetlinks.json"
+  [headers.values]
+    Content-Type = "application/json"
+
 # SPA fallback: same rule is also in public/_redirects (copied into dist by expo export).
 # Any path (/, /login, /profile, …) serves the app shell so deep links and Apple return URLs work.
 [[redirects]]

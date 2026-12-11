@@ -155,7 +155,7 @@ export const RESUME_FILE_ENDPOINT = `${API_BASE_URL}/api/v1/resume`;
 export const FORM_ASSISTANT_ENDPOINT = `${API_BASE_URL}/api/v1/form-assistant`;
 /**
  * Public vanity profile lookup — GET `/api/v1/userprofileinfo/ec/:profile_personal_url`
- * (same response shape as GET by profile_uid). Used by `/ec/:slug` deep links.
+ * (same response shape as GET by profile_uid). Used by `/sl/:slug` links.
  */
 export const PROFILE_BY_PERSONAL_URL_ENDPOINT = `${USER_PROFILE_INFO_ENDPOINT}/ec`;
 /** POST JSON `{ phone_number, profile_personal_sms_opt_in }` — Twilio opt-in/out confirmation SMS. */

@@ -8,14 +8,14 @@ export const PERSONAL_URL_MAX_LEN = 45;
 /** Public web origin for shareable profile links. */
 export const PUBLIC_WEB_ORIGIN = "https://smartlinks360.com";
 
-/** Trim + lowercase vanity slug. Strips a mistaken leading `ec/` if present. */
+/** Trim + lowercase vanity slug. Strips a mistaken leading `sl/` if present. */
 export function normalizePersonalUrl(value) {
   let slug = String(value ?? "")
     .trim()
     .toLowerCase()
     .replace(/^\/+/, "");
-  // Guard against contaminated values / relative URL bugs producing "ec/ec/slug".
-  while (slug.startsWith("ec/")) {
+  // Guard against contaminated values / relative URL bugs producing "sl/sl/slug".
+  while (slug.startsWith("sl/")) {
     slug = slug.slice(3);
   }
   return slug;
@@ -28,14 +28,14 @@ export function isValidPersonalUrl(value) {
   return /^[a-z0-9_-]+$/.test(slug);
 }
 
-/** Path only: `/ec/lorbegoso1` */
+/** Path only: `/sl/lorbegoso1` */
 export function buildPublicProfilePath(personalUrl) {
   const slug = normalizePersonalUrl(personalUrl);
   if (!slug) return "";
-  return `/ec/${encodeURIComponent(slug)}`;
+  return `/sl/${encodeURIComponent(slug)}`;
 }
 
-/** Absolute share URL: `https://smartlinks360.com/ec/lorbegoso1` */
+/** Absolute share URL: `https://smartlinks360.com/sl/lorbegoso1` */
 export function buildPublicProfileUrl(personalUrl) {
   const path = buildPublicProfilePath(personalUrl);
   return path ? `${PUBLIC_WEB_ORIGIN}${path}` : "";

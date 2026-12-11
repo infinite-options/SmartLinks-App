@@ -366,7 +366,7 @@ const ProfileScreen = ({ route, navigation }) => {
   const focusOfferingUid = String(focusOfferingUidParam || "").trim();
   const { cartCount: offeringCartCount, openCart: openOfferingCart, refreshCart: refreshOfferingCart } = useHeaderCart(navigation, { returnTo, searchState });
   const { hasUnread, unreadMessageCount } = useUnread();
-  /** Logged-out (or no session) viewer of a public /ec/:slug or shared profile link. */
+  /** Logged-out (or no session) viewer of a public /sl/:slug or shared profile link. */
   const [isGuestViewer, setIsGuestViewer] = useState(false);
 
   /** Forward Google/Apple prefill when routing incomplete profiles to UserInfo (OAuth skips App.js profile fetch). */
@@ -666,7 +666,7 @@ const ProfileScreen = ({ route, navigation }) => {
       if (profileUid && !String(route.params?.profile_uid || "").trim()) {
         nextParams.profile_uid = profileUid;
       }
-      // Keep returnTo in memory only — do not put it in the public /ec/:slug URL.
+      // Keep returnTo in memory only — do not put it in the public /sl/:slug URL.
       navigation.setParams(nextParams);
     },
     [navigation, route.params?.profile_personal_url, route.params?.profile_uid],
@@ -684,7 +684,7 @@ const ProfileScreen = ({ route, navigation }) => {
       if (loggedInProfileUID) setViewerProfileUid(loggedInProfileUID);
       else setViewerProfileUid("");
 
-      // Resolve /ec/:profile_personal_url → profile_uid when deep-linked without uid.
+      // Resolve /sl/:profile_personal_url → profile_uid when deep-linked without uid.
       let resolvedRouteUid = String(routeProfileUID || "").trim();
       if (!resolvedRouteUid && routePersonalUrl) {
         try {
@@ -1267,7 +1267,7 @@ const ProfileScreen = ({ route, navigation }) => {
         profileModerationItem: buildProfileModerationItem(apiUser),
         moderation: normalizeProfileModeration(buildProfileModerationItem(apiUser)),
       };
-      // Update browser URL to /ec/:slug when viewing another profile (returnTo stays in nav state only).
+      // Update browser URL to /sl/:slug when viewing another profile (returnTo stays in nav state only).
       if (userData.profilePersonalUrl && profileUID) {
         const loggedInUid = String((await AsyncStorage.getItem("profile_uid")) || "").trim();
         if (!loggedInUid || loggedInUid !== String(profileUID).trim()) {

@@ -1,0 +1,18 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["8V66NC2T37.com.infiniteoptions.everycircle"],
+        "components": [
+          { "/": "/" },
+          { "/": "/chat" },
+          { "/": "/network" },
+          { "/": "/sl/*" }
+        ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": ["8V66NC2T37.com.infiniteoptions.everycircle"]
+  }
+}

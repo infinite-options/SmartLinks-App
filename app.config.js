@@ -128,7 +128,7 @@ module.exports = ({ config: expoConfig }) => ({
           data: ["smartlinks360.com", "www.smartlinks360.com", "everycircle.com"].flatMap((host) => [
             { scheme: "https", host, path: "/" },
             { scheme: "https", host, path: "/chat" },
-            { scheme: "https", host, pathPrefix: "/ec" },
+            { scheme: "https", host, pathPrefix: "/sl" },
             { scheme: "https", host, path: "/network" },
           ]),
           category: ["BROWSABLE", "DEFAULT"],

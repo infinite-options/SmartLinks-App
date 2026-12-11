@@ -1637,7 +1637,7 @@ export default function SettingsScreen() {
                       <Text style={{ fontWeight: "bold", color: darkMode ? COLORS.darkText : COLORS.lightText }}>Customize URL</Text>
                     </Text>
                     <Text style={[styles.nearbySubText, darkMode && styles.darkNearbySubText]} numberOfLines={1}>
-                      {personalUrl ? `smartlinks360.com/ec/${personalUrl}` : "Not set"}
+                      {personalUrl ? `smartlinks360.com/sl/${personalUrl}` : "Not set"}
                     </Text>
                   </View>
                 </View>
@@ -2678,7 +2678,7 @@ export default function SettingsScreen() {
           <View style={[styles.nearbyModalBox, darkMode && styles.darkModalBox, { alignItems: "stretch" }]}>
             <Text style={[styles.nearbyModalTitle, darkMode && styles.darkWarningTitle]}>Customize URL</Text>
             <Text style={[styles.nearbyModalSubtitle, darkMode && styles.darkNearbySubText, { textAlign: "left", alignSelf: "stretch" }]}>
-              Current URL: {personalUrl ? `smartlinks360.com/ec/${personalUrl}` : "Not set"}
+              Current URL: {personalUrl ? `smartlinks360.com/sl/${personalUrl}` : "Not set"}
             </Text>
 
             <Text style={[styles.nearbyPrivacyGroupLabel, darkMode && styles.darkItemText, { alignSelf: "stretch", marginBottom: 6 }]}>

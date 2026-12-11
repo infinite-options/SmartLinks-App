@@ -253,7 +253,7 @@ export default function LoginScreen({ navigation, route, onGoogleSignIn, onApple
         return;
       }
 
-      // Guest public profile (/ec/:slug) → Login → return to that profile after auth.
+      // Guest public profile (/sl/:slug) → Login → return to that profile after auth.
       if (route.params?.returnToPublicProfile) {
         const publicUid = String(route.params?.profile_uid || "").trim();
         const publicSlug = String(route.params?.profile_personal_url || "").trim().toLowerCase();

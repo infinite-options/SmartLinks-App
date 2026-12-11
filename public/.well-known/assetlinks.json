@@ -1,0 +1,14 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.infiniteoptions.everycircle",
+      "sha256_cert_fingerprints": [
+        "FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C",
+        "90:24:79:A3:79:77:C5:EE:2D:B3:CB:B8:FF:CC:2A:4A:2E:A9:A5:3C:BE:B2:3B:11:EE:DA:0C:E1:F3:1D:AD:D1",
+        "51:93:01:42:33:2A:22:5D:A1:9B:9F:38:72:22:BF:2C:A5:18:75:3E:6A:CA:7B:D4:4B:2F:FA:83:6F:AF:1F:E5"
+      ]
+    }
+  }
+]
