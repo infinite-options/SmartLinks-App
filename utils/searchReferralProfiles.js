@@ -215,6 +215,13 @@ function networkNodeToReferralProfile(node) {
   };
 }
 
+/** Cached network nodes can be name-less (deleted, hidden, or relationship-only stubs); those would render as "Unknown". */
+function isShowableReferralProfile(profile, node) {
+  if (!profile?.profile_personal_uid) return false;
+  if (node?.__mc?.isDeleted || node?.is_deleted || isProfileVisibilityBlocked(profile)) return false;
+  return Boolean(String(profile.profile_personal_first_name || "").trim() || String(profile.profile_personal_last_name || "").trim());
+}
+
 function mergeReferralProfileResults(apiProfiles, localProfiles) {
   const merged = [];
   const seen = new Set();
@@ -235,7 +242,7 @@ async function searchReferralProfilesFromNetworkCache(query) {
     if (!networkNodeMatchesReferralSearch(node, query)) continue;
     const profile = networkNodeToReferralProfile(node);
     const uid = profile?.profile_personal_uid;
-    if (!uid || seen.has(uid) || isProfileVisibilityBlocked(profile)) continue;
+    if (!isShowableReferralProfile(profile, node) || seen.has(uid)) continue;
     seen.add(uid);
     matches.push(profile);
   }
@@ -250,7 +257,7 @@ async function listReferralProfilesFromUserCircles() {
   for (const node of byUid.values()) {
     const profile = networkNodeToReferralProfile(node);
     const uid = profile?.profile_personal_uid;
-    if (!uid || seen.has(uid) || isProfileVisibilityBlocked(profile)) continue;
+    if (!isShowableReferralProfile(profile, node) || seen.has(uid)) continue;
     seen.add(uid);
     matches.push(profile);
   }
@@ -371,7 +378,7 @@ export async function searchReferralProfiles(query) {
     searchReferralProfilesFromNetworkCache(trimmedQuery),
   ]);
   const data = await response.json().catch(() => ({}));
-  const apiProfiles = data.code === 200 ? (data.results || []).filter((profile) => !isProfileVisibilityBlocked(profile)) : [];
+  const apiProfiles = data.code === 200 ? (data.results || []).filter((profile) => isShowableReferralProfile(profile)) : [];
   return backfillMissingUserCreatedDates(mergeReferralProfileResults(apiProfiles, localMatches));
 }
 
@@ -745,7 +752,7 @@ export function mapReferralProfileToMicroCardUser(profile, networkNode = null) {
 export function mapReferralProfileToSearchItem(profile, networkNode = null) {
   const uid = profile.profile_personal_uid;
   const microCardUser = mapReferralProfileToMicroCardUser(profile, networkNode);
-  const displayName = [microCardUser.firstName, microCardUser.lastName].filter(Boolean).join(" ").trim() || "Unknown";
+  const displayName = [microCardUser.firstName, microCardUser.lastName].filter(Boolean).join(" ").trim() || "No Name Provided";
 
   return {
     id: uid,

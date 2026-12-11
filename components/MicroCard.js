@@ -179,10 +179,6 @@ const MicroCard = ({
   const photoUri = hasUploadedImage && listFieldVisible(imageIsPublic, user?.imageIsPublic, PERSONAL_AUDIENCE_KEYS.image) ? String(profileImage) : null;
 
   const nameParts = [firstName, lastName].filter((part) => part && part !== "." && part.trim() !== "" && !part.match(/^[\s.,;:!?\-_=+]*$/));
-  // No name → local-part@ when we have an email (even if full email line stays privacy-gated).
-  const emailTitle = isSafeForConditional(email) ? emailLocalPartLabel(email) : "";
-  const displayName = deleted ? DELETED_USER_LABEL : nameParts.length ? nameParts.join(" ") : emailTitle || "Unknown";
-
   const showPhone =
     !deleted &&
     isSafeForConditional(phone) &&
@@ -195,6 +191,10 @@ const MicroCard = ({
     email !== "." &&
     email.trim() !== "" &&
     listFieldVisible(emailIsPublic, user?.emailIsPublic, PERSONAL_AUDIENCE_KEYS.email);
+
+  // No name → local-part@ only when the full email line is privacy-gated; otherwise the email shows below.
+  const emailTitle = !showEmail && isSafeForConditional(email) ? emailLocalPartLabel(email) : "";
+  const displayName = deleted ? DELETED_USER_LABEL : nameParts.length ? nameParts.join(" ") : emailTitle || "No Name Provided";
 
   const online =
     showOnline !== undefined

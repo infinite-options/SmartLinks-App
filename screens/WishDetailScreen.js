@@ -27,7 +27,7 @@ import SeekingModerationBanner from "../components/SeekingModerationBanner";
 import { useHeaderCart } from "../components/HeaderCartButton";
 import { recordWishMessageResponse } from "../utils/wishMessageResponse";
 import { wishResponseDisplayMessage } from "../utils/wishResponseMessage";
-import { recordPostView } from "../utils/feedPost";
+import { recordPostView, setPostSaved } from "../utils/feedPost";
 import PostOwnerStats from "../components/PostOwnerStats";
 import {
   acknowledgeSeekingModeration,
@@ -56,6 +56,7 @@ const WishDetailScreenContent = ({ route, navigation }) => {
   const { darkMode } = useDarkMode();
   const { headerCartButton } = useHeaderCart(navigation, { returnTo: "Search", searchState });
   const [sectionExpanded, setSectionExpanded] = useState(true);
+  const [postSaved, setPostSavedState] = useState(!!route.params?.feedItem?.saved);
   const [helpOpen, setHelpOpen] = useState(route.params?.initialHelpType === "help");
   const [referOpen, setReferOpen] = useState(route.params?.initialHelpType === "refer");
   const [findOfferersOpen, setFindOfferersOpen] = useState(false);
@@ -467,6 +468,18 @@ const WishDetailScreenContent = ({ route, navigation }) => {
   const capabilityCardSurface = darkMode ? null : SL.pageBg;
   const capabilitySoftSurface = darkMode ? null : SL.cardBg;
 
+  const saveUid = route.params?.feedItem?.uid || wishUid;
+  const savePost = async (next) => {
+    await setPostSaved({ kind: "seeking", uid: saveUid }, next);
+    setPostSavedState(next);
+  };
+  const toggleCardSave = () => {
+    if (!saveUid) return;
+    const next = !postSaved;
+    setPostSavedState(next);
+    setPostSaved({ kind: "seeking", uid: saveUid }, next).catch(() => setPostSavedState(!next));
+  };
+
   return (
     <View style={[styles.pageContainer, { backgroundColor: pageBg }]}>
       <SmartLinksBrandHeader screen='search' pageTitle='Seeking' onBackPress={handleBack} rightButton={headerCartButton} />
@@ -484,8 +497,9 @@ const WishDetailScreenContent = ({ route, navigation }) => {
               wishUid
                 ? {
                     kind: "seeking",
-                    uid: route.params?.feedItem?.uid || wishUid,
-                    saved: !!route.params?.feedItem?.saved,
+                    uid: saveUid,
+                    saved: postSaved,
+                    onToggle: savePost,
                   }
                 : null
             }
@@ -508,6 +522,8 @@ const WishDetailScreenContent = ({ route, navigation }) => {
             darkMode={darkMode}
             isOwner={!!isOwnWish}
             showVisitorActions={!isOwnWish}
+            saved={postSaved}
+            onToggleSave={toggleCardSave}
             cardSurface={capabilityCardSurface}
             softSurface={capabilitySoftSurface}
             navigation={navigation}

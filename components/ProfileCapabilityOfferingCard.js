@@ -7,6 +7,7 @@ import OfferingModerationBanner from "./OfferingModerationBanner";
 import ProfileSectionItemImage from "./ProfileSectionItemImage";
 import ProfileItemEditIcon from "./ProfileItemEditIcon";
 import PostOwnerStats from "./PostOwnerStats";
+import SaveItemButton from "./SaveItemButton";
 import { SL } from "../config/smartLinksTheme";
 import { sanitizeText } from "../utils/textSanitizer";
 import { resolveProfileItemImageUri } from "../utils/resolveProfileItemImageUri";
@@ -41,6 +42,8 @@ const ProfileCapabilityOfferingCard = React.forwardRef(function ProfileCapabilit
     onSales,
     onResponses,
     onOpenDetail,
+    saved = false,
+    onToggleSave,
   },
   ref,
 ) {
@@ -141,6 +144,7 @@ const ProfileCapabilityOfferingCard = React.forwardRef(function ProfileCapabilit
             <Ionicons name='chatbubble-ellipses-outline' size={14} color='#fff' style={{ marginRight: 6 }} />
             <Text style={styles.contextChatButtonText}>Message about this offering</Text>
           </TouchableOpacity>
+          {typeof onToggleSave === "function" ? <SaveItemButton saved={saved} onPress={onToggleSave} darkMode={darkMode} /> : null}
           <TouchableOpacity
             style={[styles.contextChatButton, styles.contextChatButtonInRow, styles.cartActionButton]}
             activeOpacity={0.8}

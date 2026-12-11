@@ -60,7 +60,7 @@ export function descriptionSnippet(title, description) {
 
 const ORDINAL = { 1: "1st", 2: "2nd", 3: "3rd" };
 
-/** "1st", "2nd · via Bob B.", "In your circles · friend", or "" when you're not connected. */
+/** "1st", "2nd · Friend", "Friend", or "" when you're not connected. */
 /** "personal_friend" -> "Friend", "professional_just_met" -> "Just Met", "colleagues" -> "Colleagues". */
 export function circleLabel(value) {
   const v = String(value ?? "").trim().toLowerCase();
@@ -72,10 +72,9 @@ export function circleLabel(value) {
 export function connectionLabel(item) {
   const rel = item?.in_my_circles ? circleLabel(item.in_my_circles) : "";
   if (item?.connection_degree) {
-    const via = item.connection_via && item.connection_degree > 1 ? ` · via ${item.connection_via}` : "";
-    return `${ORDINAL[item.connection_degree]}${via || (rel ? ` · ${rel}` : "")}`;
+    return `${ORDINAL[item.connection_degree]}${rel ? ` · ${rel}` : ""}`;
   }
-  return rel ? `In your circles · ${rel}` : "";
+  return rel;
 }
 
 /** "1.4 mi" under 10 miles, "23 mi" above; "" when unknown. */

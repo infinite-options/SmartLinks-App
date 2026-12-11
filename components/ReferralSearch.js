@@ -15,10 +15,17 @@ const MODAL_HEIGHT = Math.min(560, Math.round(Dimensions.get("window").height * 
 function referralProfileToMicroCardUser(item, relationship) {
   const imageUrl = item.profile_personal_image ? String(item.profile_personal_image).trim() : "";
   const flags = getPersonalDisplayFlags(item);
+  // search_referral already nulls fields this viewer may not see, so anything present is visible.
+  const email = String(item.profile_email_id || item.profile_personal_email || "").trim();
+  const phone = String(item.profile_personal_phone_number || "").trim();
 
   return {
     firstName: item.profile_personal_first_name || "",
     lastName: item.profile_personal_last_name || "",
+    email,
+    emailIsPublic: Boolean(email),
+    phoneNumber: phone,
+    phoneIsPublic: Boolean(phone),
     tagLine: item.profile_personal_tag_line || item.profile_personal_tagline || "",
     tagLineIsPublic: flags.tagLineIsPublic || Boolean(item.profile_personal_tag_line || item.profile_personal_tagline),
     profileImage: imageUrl,

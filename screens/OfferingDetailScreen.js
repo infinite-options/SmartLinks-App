@@ -23,13 +23,14 @@ import {
 } from "../utils/offeringModeration";
 import { expertiseCartPersistedFields } from "../utils/offeringCartUtils";
 import { upsertExpertiseCartItem } from "../utils/expertiseCartStorage";
-import { recordPostView } from "../utils/feedPost";
+import { recordPostView, setPostSaved } from "../utils/feedPost";
 
 const OfferingDetailScreenContent = ({ route, navigation }) => {
   const { expertiseData: initialExpertiseData, profileData, profile_uid, searchState, returnTo, profileState } = route.params || {};
   const { darkMode } = useDarkMode();
   const { cartCount, refreshCart, openCart, headerCartButton } = useHeaderCart(navigation, { returnTo: "Search", searchState });
   const [sectionExpanded, setSectionExpanded] = useState(true);
+  const [postSaved, setPostSavedState] = useState(!!route.params?.feedItem?.saved);
   const [currentProfileUid, setCurrentProfileUid] = useState(null);
   const [showCartModal, setShowCartModal] = useState(false);
   const [showFlagModal, setShowFlagModal] = useState(false);
@@ -203,6 +204,18 @@ const OfferingDetailScreenContent = ({ route, navigation }) => {
     moderation: expertiseData?.moderation ?? offering?.moderation,
   };
 
+  const saveUid = route.params?.feedItem?.uid || expertiseUid;
+  const savePost = async (next) => {
+    await setPostSaved({ kind: "offering", uid: saveUid }, next);
+    setPostSavedState(next);
+  };
+  const toggleCardSave = () => {
+    if (!saveUid) return;
+    const next = !postSaved;
+    setPostSavedState(next);
+    setPostSaved({ kind: "offering", uid: saveUid }, next).catch(() => setPostSavedState(!next));
+  };
+
   return (
     <View style={[styles.pageContainer, { backgroundColor: pageBg }]}>
       <SmartLinksBrandHeader screen='search' pageTitle='Offering' onBackPress={handleBack} rightButton={headerCartButton} />
@@ -220,8 +233,9 @@ const OfferingDetailScreenContent = ({ route, navigation }) => {
               expertiseUid
                 ? {
                     kind: "offering",
-                    uid: route.params?.feedItem?.uid || expertiseUid,
-                    saved: !!route.params?.feedItem?.saved,
+                    uid: saveUid,
+                    saved: postSaved,
+                    onToggle: savePost,
                   }
                 : null
             }
@@ -245,6 +259,8 @@ const OfferingDetailScreenContent = ({ route, navigation }) => {
             darkMode={darkMode}
             isOwner={!!isOwnExpertise}
             showVisitorActions={!isOwnExpertise}
+            saved={postSaved}
+            onToggleSave={toggleCardSave}
             cardSurface={capabilityCardSurface}
             softSurface={capabilitySoftSurface}
             navigation={navigation}

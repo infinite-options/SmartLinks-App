@@ -6,6 +6,7 @@ import SeekingModerationBanner from "./SeekingModerationBanner";
 import ProfileSectionItemImage from "./ProfileSectionItemImage";
 import ProfileItemEditIcon from "./ProfileItemEditIcon";
 import PostOwnerStats from "./PostOwnerStats";
+import SaveItemButton from "./SaveItemButton";
 import { SL } from "../config/smartLinksTheme";
 import { sanitizeText } from "../utils/textSanitizer";
 import { resolveProfileItemImageUri } from "../utils/resolveProfileItemImageUri";
@@ -40,6 +41,8 @@ const ProfileSeekingCard = React.forwardRef(function ProfileSeekingCard(
     onResponses,
     onOpenDetail,
     responsesStat = null,
+    saved = false,
+    onToggleSave,
   },
   ref,
 ) {
@@ -131,6 +134,7 @@ const ProfileSeekingCard = React.forwardRef(function ProfileSeekingCard(
             <Ionicons name='chatbubble-ellipses-outline' size={14} color='#fff' style={{ marginRight: 6 }} />
             <Text style={styles.contextChatButtonText}>Message</Text>
           </TouchableOpacity>
+          {typeof onToggleSave === "function" ? <SaveItemButton saved={saved} onPress={onToggleSave} darkMode={darkMode} /> : null}
           <TouchableOpacity
             style={[styles.contextChatButton, styles.contextChatButtonInRow, styles.helpSeekingButton, darkMode && styles.darkHelpSeekingButton]}
             activeOpacity={0.8}

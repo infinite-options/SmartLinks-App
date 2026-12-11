@@ -7,7 +7,7 @@
  *      its own button beside Filters.
  * Cards are short on purpose (who, how you're connected, when, title, price, where); the full post
  * is one tap away (OfferingDetail / WishDetail, which also show what the card showed).
- * Someone else's post: Ask (message, when their settings allow), Refer (when there's a bounty), Save.
+ * Someone else's post: Message (when their settings allow), Refer (when there's a bounty), Save.
  * Your own post: views, saves, messages (and responses for Seeking), Edit, Hide / Show, Mark sold /
  * filled, Relist. The Assistant button creates a post (reviewed and saved in Edit Profile).
  * Staying fresh (like Instagram): the Feed reloads quietly when you come back to it (from a post,
@@ -43,8 +43,14 @@ import { fetchMiddleware as fetch } from "../utils/httpMiddleware";
 import { registerTabRefreshHandler } from "../utils/tabRefreshRegistry";
 import { getSessionProfile } from "../utils/sessionProfile";
 import { eventGroups, openExternalRegistration, eventIsOver, eventWhen, fetchFeedEvents, goingLabel, matchEvents, mixEvents, registrationAction, registrationErrorMessage, rememberEvent, setEventRegistration } from "../utils/feedEvents";
-import { bountyLabel, messagePoster, openPostDetail, referLabel, referPost, setPostSaved, updateOwnPost } from "../utils/feedPost";
-import { connectionLabel, formatAgo, formatMiles, formatPrice } from "../utils/feedFormat";
+import { messagePoster, openPostDetail, referLabel, referPost, setPostSaved, updateOwnPost } from "../utils/feedPost";
+import { connectionLabel, formatAgo, formatMiles } from "../utils/feedFormat";
+import ProfileSectionItemImage from "../components/ProfileSectionItemImage";
+import { resolveProfileItemImageUri } from "../utils/resolveProfileItemImageUri";
+import { formatExpertiseModeForDisplay } from "../utils/expertiseMode";
+import { getOfferingListMetricColumns } from "../utils/offeringDisplayLines";
+import { getSeekingMetricColumns } from "../utils/seekingDisplayLines";
+import { SL } from "../config/smartLinksTheme";
 
 const PURPLE = "#9C45F7";
 const PURPLE_LIGHT = "#F3EAFE";
@@ -120,6 +126,63 @@ const DEFAULT_FILTERS = { maxMiles: null, circlesFirst: true, modes: [], free_sh
 const isUnderModeration = (item) => [1, 2].includes(Number(item.moderated || 0));
 const soldLabel = (item) => (item.kind === "seeking" ? "Filled" : "Sold");
 const plural = (n, word) => `${n || 0} ${word}${n === 1 ? "" : "s"}`;
+
+const isOn = (v) => v === 1 || v === "1" || v === true || String(v).toLowerCase() === "true";
+
+const METRIC_ALIGN = { Cost: "left", Rate: "left", Qty: "center", "Desired Qty": "center", Bounty: "right" };
+
+/** Cost/Rate · Qty · Bounty boxes — same helpers the Offering / Seeking detail pages use. */
+function feedMetricColumns(item) {
+  const bountyType = String(item.bounty_type || item.profile_expertise_bounty_type || item.profile_wish_bounty_type || "").trim();
+  const hasBounty = !!String(item.bounty || "").trim();
+  if (item.kind === "seeking") {
+    return getSeekingMetricColumns({
+      ...item,
+      profile_wish_cost: item.profile_wish_cost ?? item.cost,
+      profile_wish_quantity: item.profile_wish_quantity ?? item.quantity,
+      profile_wish_bounty: item.profile_wish_bounty ?? item.bounty,
+      profile_wish_bounty_type: bountyType || (hasBounty ? "per_item" : "none"),
+    });
+  }
+  return getOfferingListMetricColumns({
+    ...item,
+    profile_expertise_cost: item.profile_expertise_cost ?? item.cost,
+    profile_expertise_quantity: item.profile_expertise_quantity ?? item.quantity,
+    profile_expertise_bounty: item.profile_expertise_bounty ?? item.bounty,
+    profile_expertise_bounty_type: bountyType || (hasBounty ? "per_item" : "none"),
+  });
+}
+
+function FeedMetricBox({ columnLabel, value, subtext, darkMode, align = "left" }) {
+  if (!value && !subtext && columnLabel !== "Bounty") return null;
+  const alignStyle = align === "center" ? styles.metricAlignCenter : align === "right" ? styles.metricAlignRight : null;
+  return (
+    <View style={[styles.metricBox, darkMode && styles.metricBoxDark, alignStyle]}>
+      {!!columnLabel && <Text style={[styles.metricLabel, darkMode && styles.metricLabelDark]}>{columnLabel}</Text>}
+      {!!value && (
+        <Text style={[styles.metricValue, darkMode && styles.textLight, align === "center" && styles.metricTextCenter, align === "right" && styles.metricTextRight]} numberOfLines={1}>
+          {value}
+        </Text>
+      )}
+      {!!subtext && <Text style={[styles.metricSubtext, darkMode && styles.metaTextDark]}>{subtext}</Text>}
+    </View>
+  );
+}
+
+/** Mode / location / fulfillment pills under the metrics (Qty lives in the Cost/Qty/Bounty row). */
+function postChips(item, where) {
+  const chips = [];
+  if (where) chips.push({ key: "where", value: where, icon: "location-outline" });
+  const mode = formatExpertiseModeForDisplay(item.mode);
+  if (mode) chips.push({ key: "mode", value: mode, accent: true });
+  if (item.kind === "offering") {
+    const condition = String(item.profile_expertise_condition_type || "").trim().toLowerCase();
+    if (condition === "new" || condition === "used") chips.push({ key: "condition", label: "Condition", value: condition === "new" ? "New" : "Used" });
+    if (isOn(item.profile_expertise_free_shipping)) chips.push({ key: "shipping", value: "Free shipping" });
+    if (isOn(item.profile_expertise_is_returnable)) chips.push({ key: "returnable", label: "Returnable", value: "Yes" });
+  }
+  return chips;
+}
 
 function statusLabel(item) {
   const moderated = Number(item.moderated || 0);
@@ -263,7 +326,7 @@ function EventCard({ event, darkMode, viewed, mine, busy, onOpen, onHost, onRegi
         </View>
       </View>
 
-      <Text style={[styles.title, darkMode && styles.textLight]} numberOfLines={2}>
+      <Text style={[styles.title, styles.eventTitle, darkMode && styles.textLight]} numberOfLines={2}>
         {event.event_title || "Untitled event"}
       </Text>
 
@@ -305,15 +368,6 @@ function PostCard({ item, mine, darkMode, onOpen, onPoster, onMessage, onRefer, 
   const name = [item.first_name, item.last_name].filter(Boolean).join(" ") || "SmartLinks360 member";
   const ago = formatAgo(item.age_seconds);
   const connection = own ? "" : connectionLabel(item);
-  const price = formatPrice(item.cost);
-  const bounty = bountyLabel(item);
-  const bountyTag = bounty ? (
-    <View style={styles.bounty}>
-      <Text style={styles.bountyText} numberOfLines={1}>
-        {bounty}
-      </Text>
-    </View>
-  ) : null;
   const where = [[item.city, item.state].filter(Boolean).join(", "), formatMiles(item.distance_miles)].filter(Boolean).join(" · ");
   const kindColors = KIND_COLORS[item.kind];
   const status = own ? statusLabel(item) : "";
@@ -321,75 +375,85 @@ function PostCard({ item, mine, darkMode, onOpen, onPoster, onMessage, onRefer, 
   const hidden = String(item.is_public) === "0";
   const locked = isUnderModeration(item);
   const st = item.stats;
+  const description = String(item.description || "").trim();
+  const imageUri = resolveProfileItemImageUri(item.image, item.profile_uid);
+  const metrics = feedMetricColumns(item);
+  const chips = postChips(item, where);
 
   return (
     <TouchableOpacity onPress={onOpen} activeOpacity={PRESS_OPACITY} style={[styles.card, darkMode && styles.cardDark, item.viewed && styles.cardViewed]}>
       <View style={styles.cardTop}>
-        <View style={styles.poster}>
-          <TouchableOpacity activeOpacity={PRESS_OPACITY} onPress={onPoster} accessibilityRole='link' accessibilityLabel={`Open ${name}'s profile`} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
-            {item.profile_image ? (
-              <Image source={{ uri: item.profile_image }} style={styles.avatar} />
-            ) : (
-              <View style={[styles.avatar, styles.avatarEmpty]}>
-                <Ionicons name='person' size={18} color='#999' />
-              </View>
-            )}
-          </TouchableOpacity>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={[styles.name, darkMode && styles.textLight]} numberOfLines={1}>
-              {name}
-              {!!ago && <Text style={styles.ago}> · {ago}</Text>}
+        <TouchableOpacity activeOpacity={PRESS_OPACITY} onPress={onPoster} accessibilityRole='link' accessibilityLabel={`Open ${name}'s profile`} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
+          {item.profile_image ? (
+            <Image source={{ uri: item.profile_image }} style={styles.avatar} />
+          ) : (
+            <View style={[styles.avatar, styles.avatarEmpty]}>
+              <Ionicons name='person' size={14} color='#999' />
+            </View>
+          )}
+        </TouchableOpacity>
+        <Text style={[styles.name, darkMode && styles.textLight]} numberOfLines={1}>
+          {name}
+          {!!ago && <Text style={styles.ago}> · {ago}</Text>}
+        </Text>
+        {!!connection && (
+          <View style={styles.connection}>
+            <Ionicons name='people-outline' size={11} color={PURPLE} />
+            <Text style={styles.connectionText} numberOfLines={1}>
+              {connection}
             </Text>
-            {!!connection && (
-              <View style={styles.connection}>
-                <Ionicons name='people-outline' size={11} color={PURPLE} />
-                <Text style={styles.connectionText} numberOfLines={1}>
-                  {connection}
-                </Text>
-              </View>
-            )}
           </View>
-        </View>
+        )}
         <View style={[styles.kindBadge, { backgroundColor: kindColors.bg }]}>
           <Text style={[styles.kindBadgeText, { color: kindColors.fg }]}>{KIND_LABEL[item.kind]}</Text>
         </View>
       </View>
 
-      <Text style={[styles.title, darkMode && styles.textLight]} numberOfLines={2}>
-        {item.title || "Untitled"}
-      </Text>
-
-      <View style={styles.metaBlock}>
-        {(!!price || item.sold || !!status) && (
-          <View style={styles.metaRow}>
-            {!!price && <Ionicons name='pricetag-outline' size={16} color={kindColors.fg} />}
-            {!!price && <Text style={[styles.metaText, darkMode && styles.metaTextDark]}>{price}</Text>}
-            {item.sold && <Text style={styles.soldBadge}>{soldLabel(item)}</Text>}
-            {!!status && <Text style={styles.statusBadge}>{status}</Text>}
-          </View>
-        )}
-        {!!where && (
-          <View style={styles.metaRow}>
-            <Ionicons name='location-outline' size={16} color={kindColors.fg} />
-            <Text style={[styles.metaText, darkMode && styles.metaTextDark]} numberOfLines={1}>
-              {where}
+      <View style={styles.body}>
+        <ProfileSectionItemImage section={item.kind} imageUri={imageUri} imageIsPublic={item.image_is_public} size={56} darkMode={darkMode} />
+        <View style={styles.bodyText}>
+          <Text style={[styles.title, darkMode && styles.textLight]} numberOfLines={1}>
+            {item.title || "Untitled"}
+          </Text>
+          {!!description && (
+            <Text style={[styles.description, darkMode && styles.metaTextDark]} numberOfLines={1}>
+              {description}
             </Text>
-          </View>
-        )}
+          )}
+        </View>
       </View>
+
+      {metrics.length > 0 ? (
+        <View style={styles.metricsRow}>
+          {metrics.map((col) => (
+            <FeedMetricBox key={col.label} columnLabel={col.label} value={col.value} subtext={col.subtext} darkMode={darkMode} align={METRIC_ALIGN[col.label] || "left"} />
+          ))}
+        </View>
+      ) : null}
+
+      {(chips.length > 0 || item.sold || !!status) && (
+        <View style={styles.chips}>
+          {item.sold && <Text style={styles.soldBadge}>{soldLabel(item)}</Text>}
+          {!!status && <Text style={styles.statusBadge}>{status}</Text>}
+          {chips.map((c) => (
+            <View key={c.key} style={[styles.chip, c.accent && styles.chipAccent, darkMode && styles.chipDark]}>
+              {!!c.icon && <Ionicons name={c.icon} size={12} color={c.accent ? "#1565C0" : SL.textSecondary} style={{ marginRight: 3 }} />}
+              {!!c.label && <Text style={[styles.chipLabel, darkMode && styles.metaTextDark]}>{c.label} </Text>}
+              <Text style={[styles.chipValue, c.accent && styles.chipValueAccent, darkMode && styles.textLight]} numberOfLines={1}>
+                {c.value}
+              </Text>
+            </View>
+          ))}
+        </View>
+      )}
 
       {own ? (
         <View style={[styles.footer, darkMode && styles.footerDark]}>
-          {(!!st || !!bountyTag) && (
+          {!!st && (
             <View style={styles.footerRow}>
               <Text style={[styles.stats, { flexShrink: 1 }]}>
-                {st
-                  ? [plural(st.views, "view"), plural(st.saves, "save"), plural(st.messages, "message")]
-                      .filter(Boolean)
-                      .join("  ·  ")
-                  : ""}
+                {[plural(st.views, "view"), plural(st.saves, "save"), plural(st.messages, "message")].filter(Boolean).join("  ·  ")}
               </Text>
-              {bountyTag}
             </View>
           )}
           <View style={styles.buttons}>
@@ -414,20 +478,17 @@ function PostCard({ item, mine, darkMode, onOpen, onPoster, onMessage, onRefer, 
       ) : (
         <View style={[styles.footer, styles.footerRow, darkMode && styles.footerDark]}>
           <View style={styles.buttons}>
-            {item.can_message !== false && <SmallButton icon='chatbubble-ellipses-outline' label='Ask' onPress={onMessage} />}
+            {item.can_message !== false && <SmallButton icon='chatbubble-ellipses-outline' label='Message' onPress={onMessage} />}
             {!!refer && <SmallButton icon='gift-outline' label={refer} onPress={onRefer} filled />}
           </View>
-          <View style={styles.saveSide}>
-            {bountyTag}
-            <TouchableOpacity
-              onPress={onSave}
-              accessibilityRole='button'
-              accessibilityLabel={item.saved ? "Remove from saved" : "Save"}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Ionicons name={item.saved ? "heart" : "heart-outline"} size={21} color={item.saved ? "#E0245E" : "#999"} />
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity
+            onPress={onSave}
+            accessibilityRole='button'
+            accessibilityLabel={item.saved ? "Remove from saved" : "Save"}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Ionicons name={item.saved ? "heart" : "heart-outline"} size={21} color={item.saved ? "#E0245E" : "#999"} />
+          </TouchableOpacity>
         </View>
       )}
     </TouchableOpacity>
@@ -778,20 +839,24 @@ export default function FeedScreen({ navigation }) {
       {/* 1. What to show */}
       <View style={styles.tabs}>
         {[
-          ["offering", "Offering"],
-          ["seeking", "Seeking"],
-          ["events", "Events"],
-        ].map(([key, label]) => (
-          <TouchableOpacity
-            key={key}
-            style={[styles.tab, darkMode && styles.tabDark, kinds[key] && styles.tabSelected]}
-            onPress={() => toggleKind(key)}
-            accessibilityRole='button'
-            accessibilityState={{ selected: kinds[key] }}
-          >
-            <Text style={[styles.tabText, darkMode && styles.textLight, kinds[key] && styles.tabTextSelected]}>{label}</Text>
-          </TouchableOpacity>
-        ))}
+          ["offering", "Offering", "offering"],
+          ["seeking", "Seeking", "seeking"],
+          ["events", "Events", "event"],
+        ].map(([key, label, colorKey]) => {
+          const on = kinds[key];
+          const colors = KIND_COLORS[colorKey];
+          return (
+            <TouchableOpacity
+              key={key}
+              style={[styles.tab, darkMode && styles.tabDark, on && { backgroundColor: colors.bg }]}
+              onPress={() => toggleKind(key)}
+              accessibilityRole='button'
+              accessibilityState={{ selected: on }}
+            >
+              <Text style={[styles.tabText, darkMode && styles.textLight, on && { color: colors.fg }]}>{label}</Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
       {/* 2. Search, Filters, Map */}
@@ -1096,19 +1161,17 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#f5f5f7" },
   containerDark: { backgroundColor: "#121212" },
   listWrap: { flex: 1 },
-  list: { paddingHorizontal: 12, paddingBottom: 150, width: "100%", maxWidth: 760, alignSelf: "center" },
+  list: { paddingHorizontal: 16, paddingBottom: 150, width: "100%" },
   textLight: { color: "#eee" },
 
   // Header (sizes follow SearchScreen)
-  headerWrap: { paddingHorizontal: 12, width: "100%", maxWidth: 760, alignSelf: "center", zIndex: 5 },
-  header: { paddingTop: 12, paddingBottom: 4, gap: 10 },
+  headerWrap: { paddingHorizontal: 16, width: "100%", zIndex: 5 },
+  header: { paddingTop: 16, paddingBottom: 4, gap: 10 },
   headerDark: {},
   tabs: { flexDirection: "row", gap: 4 },
   tab: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#f0f0f0", borderRadius: 16, paddingVertical: 7 },
   tabDark: { backgroundColor: "#2a2a2a" },
-  tabSelected: { backgroundColor: PURPLE },
   tabText: { fontSize: 12, fontWeight: "600", color: "#333" },
-  tabTextSelected: { color: "#fff" },
   searchRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   searchInput: { flex: 1, minWidth: 0, backgroundColor: "#f0f0f0", borderRadius: 8, paddingVertical: 10, paddingHorizontal: 10, fontSize: 14, color: "#222" },
   searchInputDark: { backgroundColor: "#2a2a2a", color: "#fff" },
@@ -1203,10 +1266,10 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: "#fff",
     borderRadius: 14,
-    padding: 14,
+    padding: 12,
     marginTop: 10,
     borderWidth: 1,
-    borderColor: "#eee",
+    borderColor: SL.cardBorder,
     shadowColor: "#000",
     shadowOpacity: 0.04,
     shadowRadius: 6,
@@ -1215,33 +1278,53 @@ const styles = StyleSheet.create({
   },
   cardViewed: { opacity: 0.55 },
   cardDark: { backgroundColor: "#1e1e1e", borderColor: "#333" },
-  cardTop: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
-  poster: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minWidth: 0 },
-  avatar: { width: 40, height: 40, borderRadius: 20 },
+  cardTop: { flexDirection: "row", alignItems: "center", gap: 8 },
+  poster: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 },
+  avatar: { width: 28, height: 28, borderRadius: 14 },
   avatarEmpty: { backgroundColor: "#eee", alignItems: "center", justifyContent: "center" },
-  name: { fontSize: 14, fontWeight: "700", color: "#222" },
+  // Name absorbs leftover space and truncates so the connection + kind pills keep their full width.
+  name: { flex: 1, minWidth: 0, fontSize: 13, fontWeight: "700", color: "#222" },
   ago: { fontSize: 12, fontWeight: "400", color: "#888" },
   connection: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    alignSelf: "flex-start",
-    marginTop: 3,
+    flexShrink: 0,
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 10,
     backgroundColor: PURPLE_LIGHT,
   },
   connectionText: { fontSize: 11, color: PURPLE, fontWeight: "600" },
-  kindBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 },
+  kindBadge: { flexShrink: 0, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 },
   kindBadgeText: { fontSize: 11, fontWeight: "700" },
-  title: { fontSize: 17, fontWeight: "700", color: "#111", marginTop: 10, lineHeight: 22 },
+  title: { fontSize: 16, fontWeight: "600", color: SL.textPrimary, lineHeight: 20 },
+  eventTitle: { marginTop: 10 },
+  body: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 10 },
+  bodyText: { flex: 1, minWidth: 0, gap: 2 },
+  description: { fontSize: 13, color: "#666", lineHeight: 18 },
+  metricsRow: { flexDirection: "row", alignItems: "stretch", gap: Platform.OS === "web" ? 8 : 6, marginTop: 10 },
+  metricBox: { flex: 1, minWidth: 0, backgroundColor: "#f7f7f8", borderRadius: 10, paddingVertical: 8, paddingHorizontal: Platform.OS === "web" ? 12 : 8 },
+  metricBoxDark: { backgroundColor: "#2a2a2a" },
+  metricAlignCenter: { alignItems: "center" },
+  metricAlignRight: { alignItems: "flex-end" },
+  metricTextCenter: { textAlign: "center" },
+  metricTextRight: { textAlign: "right" },
+  metricLabel: { fontSize: 11, fontWeight: "600", color: "#8A9BB5", marginBottom: 2 },
+  metricLabelDark: { color: "#9aa3b2" },
+  metricValue: { fontSize: 15, fontWeight: "700", color: SL.textPrimary },
+  metricSubtext: { fontSize: 11, color: "#666", marginTop: 1 },
+  chips: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, marginTop: 8 },
+  chip: { flexDirection: "row", alignItems: "center", maxWidth: "100%", backgroundColor: SL.pageBg, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 3 },
+  chipDark: { backgroundColor: "#2a2a2a" },
+  chipAccent: { backgroundColor: SL.blueSoft },
+  chipLabel: { fontSize: 12, color: "#555" },
+  chipValue: { flexShrink: 1, fontSize: 12, fontWeight: "600", color: "#222" },
+  chipValueAccent: { color: "#1565C0" },
   metaBlock: { marginTop: 6, gap: 4 },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   metaText: { flexShrink: 1, fontSize: 14, color: "#333" },
   metaTextDark: { color: "#ddd" },
-  bounty: { backgroundColor: "#F3E8FF", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8 },
-  bountyText: { fontSize: 12, fontWeight: "700", color: PURPLE },
   soldBadge: {
     fontSize: 11,
     fontWeight: "700",
@@ -1262,9 +1345,8 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     overflow: "hidden",
   },
-  footer: { marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: "#f0f0f0", gap: 8 },
+  footer: { marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: "#f0f0f0", gap: 8 },
   footerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  saveSide: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 0 },
   footerDark: { borderTopColor: "#333", borderBottomColor: "#333" },
   buttons: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, flexShrink: 1 },
   smallButton: {
