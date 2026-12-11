@@ -18,7 +18,7 @@ import { clearUserProfileCacheStorage } from "./sessionProfile";
 const FEED_SAVES_ENDPOINT = `${FEED_ENDPOINT}/saves`;
 export const FEED_POST_ENDPOINT = `${FEED_ENDPOINT}/post`;
 const FEED_VIEWS_ENDPOINT = `${FEED_ENDPOINT}/views`;
-const PUBLIC_SITE = "https://everycircle.com";
+const PUBLIC_SITE = "https://smartlinks360.com";
 
 // ---------------------------------------------------------------------------
 // Detail screens: feed rows carry the post's own columns, mapped the same way SearchScreen does.

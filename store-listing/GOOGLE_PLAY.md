@@ -6,7 +6,7 @@ Use these values in Play Console → Store presence → Main store listing (and 
 
 1. **Impersonation** — Google cited the hi-res icon and title. Keep the official name **`SmartLinks360`** (camelCase). If the listing previously used **SmartLinks 360** (two words) or mixed spellings, align title, developer branding, and icon wordmark on **SmartLinks360** everywhere so it reads as one consistent brand—not a lookalike of other “Circle” apps.
 2. **Metadata** — The old full description was vague, had typos, and did not clearly describe core features.
-3. **Child Safety Standards** — Google requires a **public HTML** page that explicitly prohibits CSAE. The in-app policy alone is not enough; `https://everycircle.com/child-safety` must serve crawlable standards (now `public/child-safety.html`).
+3. **Child Safety Standards** — Google requires a **public HTML** page that explicitly prohibits CSAE. The in-app policy alone is not enough; `https://smartlinks360.com/child-safety` must serve crawlable standards (now `public/child-safety.html`).
 
 ## Title (≤ 30 characters)
 
@@ -43,7 +43,7 @@ WHO IT’S FOR
 • Individuals who want to turn trusted word-of-mouth into rewards
 • Businesses that want results-based referral marketing instead of paying only for ads or subscriptions
 
-SmartLinks360 is an independent app from everycircle.com. It is not affiliated with other apps or companies named Circle.
+SmartLinks360 is an independent app from smartlinks360.com. It is not affiliated with other apps or companies named Circle.
 ```
 
 ## Hi-res icon
@@ -56,7 +56,7 @@ The updated icon uses the SmartLinks360 mark (five connected figures) on a navy 
 
 In Play Console → App content → Child Safety Standards:
 
-- **Published standards URL:** `https://everycircle.com/child-safety`
+- **Published standards URL:** `https://smartlinks360.com/child-safety`
 - **Point of contact email:** `support@smartlinks360.com`
 - Confirm in-app reporting / feedback exists
 - Confirm CSAM handling and legal compliance as described in the published policy

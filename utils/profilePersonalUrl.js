@@ -6,7 +6,7 @@ export const PERSONAL_URL_MIN_LEN = 2;
 export const PERSONAL_URL_MAX_LEN = 45;
 
 /** Public web origin for shareable profile links. */
-export const PUBLIC_WEB_ORIGIN = "https://everycircle.com";
+export const PUBLIC_WEB_ORIGIN = "https://smartlinks360.com";
 
 /** Trim + lowercase vanity slug. Strips a mistaken leading `ec/` if present. */
 export function normalizePersonalUrl(value) {
@@ -35,7 +35,7 @@ export function buildPublicProfilePath(personalUrl) {
   return `/ec/${encodeURIComponent(slug)}`;
 }
 
-/** Absolute share URL: `https://everycircle.com/ec/lorbegoso1` */
+/** Absolute share URL: `https://smartlinks360.com/ec/lorbegoso1` */
 export function buildPublicProfileUrl(personalUrl) {
   const path = buildPublicProfilePath(personalUrl);
   return path ? `${PUBLIC_WEB_ORIGIN}${path}` : "";
@@ -61,7 +61,7 @@ export function buildConnectScanPath(personalUrlOrUid) {
   return `/scan/${encodeURIComponent(slug)}`;
 }
 
-/** Absolute QR / share URL: `https://everycircle.com/scan/pmarathay` */
+/** Absolute QR / share URL: `https://smartlinks360.com/scan/pmarathay` */
 export function buildConnectScanUrl(personalUrlOrUid) {
   const path = buildConnectScanPath(personalUrlOrUid);
   return path ? `${PUBLIC_WEB_ORIGIN}${path}` : "";

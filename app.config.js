@@ -87,12 +87,13 @@ module.exports = ({ config: expoConfig }) => ({
         ],
       },
 
-      // Universal Links — lets an https://everycircle.com/ link open this app directly
+      // Universal Links — lets an https://smartlinks360.com/ link open this app directly
       // when it's installed (falls back to Safari/the website otherwise). Only takes
-      // effect once everycircle.com hosts /.well-known/apple-app-site-association
+      // effect once the domain hosts /.well-known/apple-app-site-association
       // (Team ID 8V66NC2T37) AND a new native build/store submission goes out —
       // this entitlement can't be delivered via a JS/OTA update.
-      associatedDomains: ["applinks:everycircle.com"],
+      // everycircle.com stays for links and QR codes shared before the move.
+      associatedDomains: ["applinks:smartlinks360.com", "applinks:www.smartlinks360.com", "applinks:everycircle.com"],
     },
 
     android: {
@@ -114,39 +115,22 @@ module.exports = ({ config: expoConfig }) => ({
       },
 
       // App Links — Android counterpart to iOS associatedDomains above. autoVerify
-      // makes the OS check /.well-known/assetlinks.json on everycircle.com before
+      // makes the OS check /.well-known/assetlinks.json on each host before
       // trusting this app to own the link; without a verified match it silently falls
       // back to opening the URL in the browser instead, so nothing looks "broken",
       // it just behaves like it does today until that file is live and matches.
+      // Chat must match the "paths" entry in apple-app-site-association; /network is the
+      // Connect tab (Android home-screen QR widget).
       intentFilters: [
         {
           action: "VIEW",
           autoVerify: true,
-          data: [
-            {
-              scheme: "https",
-              host: "everycircle.com",
-              path: "/",
-            },
-            // Chat SMS deep links — must match the "paths" entry added for the
-            // same route in the apple-app-site-association file on everycircle.com.
-            {
-              scheme: "https",
-              host: "everycircle.com",
-              path: "/chat",
-            },
-            {
-              scheme: "https",
-              host: "everycircle.com",
-              pathPrefix: "/ec",
-            },
-            // Connect tab deep link (used by the Android home-screen QR widget).
-            {
-              scheme: "https",
-              host: "everycircle.com",
-              path: "/network",
-            },
-          ],
+          data: ["smartlinks360.com", "www.smartlinks360.com", "everycircle.com"].flatMap((host) => [
+            { scheme: "https", host, path: "/" },
+            { scheme: "https", host, path: "/chat" },
+            { scheme: "https", host, pathPrefix: "/ec" },
+            { scheme: "https", host, path: "/network" },
+          ]),
           category: ["BROWSABLE", "DEFAULT"],
         },
       ],

@@ -77,7 +77,7 @@ function encryptPayload(payloadObject) {
 function verifyEncryptionRoundTrip() {
   const raw = resolveEncryptionKey();
   const keyConfigured = String(raw).length > 0;
-  const sample = { ping: "everycircle-encryption-check", t: Date.now() };
+  const sample = { ping: "smartlinks360-encryption-check", t: Date.now() };
   try {
     const blob = encrypt(sample);
     if (!blob) return { ok: false, keyConfigured, message: "encrypt() returned empty" };

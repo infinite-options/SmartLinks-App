@@ -46,7 +46,8 @@ export default function QRScannerScreen({ route }) {
       try {
         const u = new URL(raw.trim());
         const host = u.hostname.replace(/^www\./, "");
-        const isProd = host === "everycircle.com";
+        // everycircle.com: QR codes printed before the move to smartlinks360.com.
+        const isProd = host === "smartlinks360.com" || host === "everycircle.com";
         const isLocal = host === "localhost" || host === "127.0.0.1";
         if (!isProd && !isLocal) return null;
         const parts = u.pathname.split("/").filter(Boolean);
@@ -85,7 +86,7 @@ export default function QRScannerScreen({ route }) {
             type: "everycircle",
             profile_uid: fromUrl,
           };
-        } else if (String(data).includes("everycircle.com/newconnection/") || String(data).includes("everycircle.com/scan/")) {
+        } else if (/(smartlinks360|everycircle)\.com\/(newconnection|scan)\//.test(String(data))) {
           parsed = {
             type: "everycircle",
             profile_uid: String(data).split("/").pop()?.split("?")[0],

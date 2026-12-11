@@ -7,7 +7,7 @@ import { useDarkMode } from "../contexts/DarkModeContext";
 
 const CHILD_SAFETY_POLICY_TEXT = `Last updated: September 15, 2026
 
-The publicly published version of these standards is available at https://everycircle.com/child-safety.
+The publicly published version of these standards is available at https://smartlinks360.com/child-safety.
 
 1. Our Commitment to Child Safety
 
@@ -183,7 +183,7 @@ SmartLinks360 Support
 support@smartlinks360.com
 
 The publicly published Child Safety Standards for SmartLinks360 are available at:
-https://everycircle.com/child-safety
+https://smartlinks360.com/child-safety
 
 SmartLinks360 is committed to maintaining a platform that does not facilitate child sexual abuse or exploitation and to taking appropriate action when such activity is identified.`;
 

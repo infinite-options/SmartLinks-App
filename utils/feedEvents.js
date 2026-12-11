@@ -338,7 +338,7 @@ export async function fetchEventMatchGraph(eventUid, who = "checked_in") {
 
 /** What the check-in QR holds: a link to the event page that checks you in, so a phone camera works too. */
 export function checkInUrl(eventUid, code) {
-  const origin = Platform.OS === "web" && typeof window !== "undefined" && window.location?.origin ? window.location.origin : "https://everycircle.com";
+  const origin = Platform.OS === "web" && typeof window !== "undefined" && window.location?.origin ? window.location.origin : "https://smartlinks360.com";
   return `${origin}/event/${encodeURIComponent(eventUid)}?checkin=${encodeURIComponent(code)}`;
 }
 

@@ -1,5 +1,5 @@
 /**
- * Opens a shared Feed post: everycircle.com/post/<offering|seeking>/<uid>?ref=<referrer profile uid>
+ * Opens a shared Feed post: smartlinks360.com/post/<offering|seeking>/<uid>?ref=<referrer profile uid>
  *
  * Logged in: goes straight to the post's detail screen (with the Feed underneath for Back).
  * Not logged in: shows the post with Join / Log in, and remembers the referrer as "referral_uid"

@@ -1398,7 +1398,7 @@ export default function App() {
         token: (token) => token,
       },
     },
-    // Public vanity URLs: everycircle.com/ec/{profile_personal_url}
+    // Public vanity URLs: smartlinks360.com/ec/{profile_personal_url}
     // returnTo / searchState stay as in-memory nav params only (not in the public URL).
     Profile: {
       path: "ec/:profile_personal_url",
@@ -1456,7 +1456,16 @@ export default function App() {
   };
 
   const linking = {
-    prefixes: ["everycircle://", "https://everycircle.com", "http://everycircle.com", "http://localhost:8081", "http://127.0.0.1:8081"],
+    prefixes: [
+      "everycircle://",
+      "https://smartlinks360.com",
+      "https://www.smartlinks360.com",
+      "http://smartlinks360.com",
+      "https://everycircle.com",
+      "http://everycircle.com",
+      "http://localhost:8081",
+      "http://127.0.0.1:8081",
+    ],
     config: {
       screens: linkingScreensConfig,
     },

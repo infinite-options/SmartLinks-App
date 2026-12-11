@@ -82,7 +82,7 @@ Uses Expo SDK 55 `expo-widgets` (WidgetKit). App Groups must be enabled on the m
 
 When logged out (or before the first sync), the widget shows a placeholder asking you to open the app.
 
-The widget shows your Connect QR (`https://everycircle.com/scan/{profile_uid}`). Android larger sizes also show your name and profile photo; iOS shows title, QR, first name, and everycircle.com.
+The widget shows your Connect QR (`https://smartlinks360.com/scan/{profile_uid}`). Android larger sizes also show your name and profile photo; iOS shows title, QR, first name, and smartlinks360.com.
 
 # Business Team Role Edit Rules
 

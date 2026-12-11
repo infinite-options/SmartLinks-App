@@ -817,7 +817,7 @@ export default function ScanLandingScreen({ onGoogleSignUp, onAppleSignUp, googl
   const downloadVCard = useCallback(() => {
     if (!profileData) return;
     const vcard = buildVCard(profileData);
-    const safeName = `${profileData.firstName}-${profileData.lastName}`.replace(/\s+/g, "-").replace(/[^a-zA-Z0-9-_]/g, "") || "everycircle-contact";
+    const safeName = `${profileData.firstName}-${profileData.lastName}`.replace(/\s+/g, "-").replace(/[^a-zA-Z0-9-_]/g, "") || "smartlinks360-contact";
     const filename = `${safeName}.vcf`;
 
     if (Platform.OS === "web" && typeof document !== "undefined") {

@@ -79,7 +79,7 @@ const NewConnectionScreen = () => {
           type: route.params?.type || "everycircle",
           profile_uid: route.params.profile_uid,
           version: route.params?.version || "1.0",
-          url: route.params?.url || `https://everycircle.com/newconnection/${route.params.profile_uid}`,
+          url: route.params?.url || `https://smartlinks360.com/newconnection/${route.params.profile_uid}`,
         };
         // Add any other params that might be present
         if (route.params?.form_switch_enabled !== undefined) {
@@ -97,7 +97,7 @@ const NewConnectionScreen = () => {
           type: "everycircle",
           profile_uid: profileUid,
           version: "1.0",
-          url: `https://everycircle.com/newconnection/${profileUid}`,
+          url: `https://smartlinks360.com/newconnection/${profileUid}`,
         };
         setQrCodeReceivedData(minimal);
         parsedData = minimal;

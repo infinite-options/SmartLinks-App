@@ -145,6 +145,7 @@ export default function ChatScreen() {
   const { conversation_uid: initialConvUid, other_uid, other_name: paramOtherName, other_image: paramOtherImage, my_uid_override, reply_context } = route.params || {};
 
   const [myUid, setMyUid] = useState(null);
+  const [signedOut, setSignedOut] = useState(false);
   const [convUid, setConvUid] = useState(initialConvUid || null);
   const [otherName, setOtherName] = useState(paramOtherName || "Chat");
   const [otherImage, setOtherImage] = useState(paramOtherImage || null);
@@ -219,6 +220,10 @@ export default function ChatScreen() {
       const uid = my_uid_override || (await AsyncStorage.getItem("profile_uid"));
       setMyUid(uid);
       myUidRef.current = uid;
+      if (!uid) {
+        setSignedOut(true);
+        setLoading(false);
+      }
     })();
   }, [my_uid_override]);
 
@@ -815,7 +820,14 @@ export default function ChatScreen() {
           paddingBottom: keyboardBottomInset > 0 ? keyboardBottomInset + KEYBOARD_COMPOSER_EXTRA_PAD : NAV_BAR_HEIGHT,
         }}
       >
-        {loading ? (
+        {signedOut ? (
+          <View style={styles.center}>
+            <Text style={[styles.errorText, darkMode && styles.errorTextDark]}>Log in to see this conversation.</Text>
+            <TouchableOpacity style={styles.loginBtn} onPress={() => navigation.navigate("Login")} accessibilityRole='button'>
+              <Text style={styles.loginBtnText}>Log In</Text>
+            </TouchableOpacity>
+          </View>
+        ) : loading ? (
           <View style={styles.center}>
             <ActivityIndicator size='large' color='#AF52DE' />
           </View>
@@ -1080,4 +1092,6 @@ const styles = StyleSheet.create({
   // Error
   errorText: { fontSize: 14, color: "#888", textAlign: "center" },
   errorTextDark: { color: "#666" },
+  loginBtn: { marginTop: 14, backgroundColor: "#AF52DE", paddingHorizontal: 22, paddingVertical: 9, borderRadius: 20 },
+  loginBtnText: { color: "#fff", fontWeight: "700", fontSize: 14 },
 });
