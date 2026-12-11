@@ -19,11 +19,13 @@ import {
   eventGroups,
   openExternalRegistration,
   goingLabel,
+  importEventbriteEvent,
   importGoogleEvent,
   importMeetupEvent,
   importTimeToLocalStored,
   registrationAction,
   registrationErrorMessage,
+  siteOfUrl,
 } from "../utils/feedEvents";
 import { profileItemCardFormStyles as formStyles } from "../utils/profileItemCardFormStyles";
 import { parseDateTime, combineDateTime, formatDateCompactForDisplay, formatTimeForDisplay, formatDateTimeCompactForDisplay, isEndDateValid, isStartDateValid, localStoredToUtcIso, utcIsoToLocalStored } from "../utils/profileDateTime";
@@ -126,7 +128,7 @@ export default function EventsScreen() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [lumaUrl, setLumaUrl] = useState("");
-  const [lumaLoading, setLumaLoading] = useState(null); // "luma" | "meetup" while importing
+  const [lumaLoading, setLumaLoading] = useState(null); // "luma" | "meetup" | "eventbrite" | "google" while importing
   const [lumaMessage, setLumaMessage] = useState("");
   const [activePicker, setActivePicker] = useState(null); // { field: "start" | "end", mode: "date" | "time" }
 
@@ -321,9 +323,9 @@ export default function EventsScreen() {
     }
   };
 
-  // Fill the form from a public Luma, Meetup, or Google Calendar link. Nothing is saved until Create.
+  // Fill the form from a public Luma, Meetup, Eventbrite, or Google Calendar link. Nothing is saved until Create.
   const handleLumaImport = async (source = "luma") => {
-    const name = source === "meetup" ? "Meetup" : source === "google" ? "Google" : "Luma";
+    const name = source === "meetup" ? "Meetup" : source === "google" ? "Google" : source === "eventbrite" ? "Eventbrite" : "Luma";
     if (!lumaUrl.trim()) {
       setLumaMessage(
         source === "google"
@@ -338,6 +340,8 @@ export default function EventsScreen() {
       let data;
       if (source === "meetup") {
         data = await importMeetupEvent(lumaUrl.trim());
+      } else if (source === "eventbrite") {
+        data = await importEventbriteEvent(lumaUrl.trim());
       } else if (source === "google") {
         data = await importGoogleEvent(lumaUrl.trim());
       } else {
@@ -581,7 +585,7 @@ export default function EventsScreen() {
       <Text style={[formStyles.fieldLabel, darkMode && formStyles.darkFieldLabel]}>Import (optional)</Text>
       <TextInput
         style={[formStyles.fieldInput, darkMode && formStyles.darkFieldInput]}
-        placeholder='luma.com/…, meetup.com/…/events/…, or calendar.app.google/…'
+        placeholder='luma.com/…, meetup.com/…/events/…, eventbrite.com/e/…, or calendar.app.google/…'
         placeholderTextColor={placeholderColor}
         value={lumaUrl}
         onChangeText={setLumaUrl}
@@ -593,6 +597,7 @@ export default function EventsScreen() {
         {[
           ["luma", "Import from Luma", "download-outline"],
           ["meetup", "Import from Meetup", "download-outline"],
+          ["eventbrite", "Import from Eventbrite", "ticket-outline"],
           ["google", "Import from Google", "logo-google"],
         ].map(([source, label, icon]) => (
           <TouchableOpacity key={source} style={[styles.imagePickBtn, darkMode && styles.darkChip, !!lumaLoading && styles.primaryBtnDisabled]} onPress={() => handleLumaImport(source)} disabled={!!lumaLoading} activeOpacity={0.8}>
@@ -606,9 +611,9 @@ export default function EventsScreen() {
         <Text style={[styles.metaText, darkMode && styles.darkMeta, styles.lumaMessage]}>
           {form.registerExternal === false
             ? "Guests will register here on SmartLinks360.\n"
-            : `Guests will register on ${/meetup\.com/i.test(form.externalUrl) ? "Meetup" : "Luma"} (the Register button opens that page).\n`}
+            : `Guests will register on ${siteOfUrl(form.externalUrl) || "Luma"} (the Register button opens that page).\n`}
           <Text style={{ color: ACCENT, fontWeight: "600" }} onPress={() => setField("registerExternal", form.registerExternal === false)}>
-            {form.registerExternal === false ? `Register on ${/meetup\.com/i.test(form.externalUrl) ? "Meetup" : "Luma"} instead` : "Register here instead"}
+            {form.registerExternal === false ? `Register on ${siteOfUrl(form.externalUrl) || "Luma"} instead` : "Register here instead"}
           </Text>
         </Text>
       ) : null}

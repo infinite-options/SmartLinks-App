@@ -14,28 +14,31 @@ export const FEED_EVENTS_ENDPOINT = FEED_ENDPOINT.replace(/\/feed\/?$/, "/events
 export const EVENTS_MEETUP_IMPORT_ENDPOINT = `${FEED_EVENTS_ENDPOINT}/import/meetup`;
 // POST { google_url } -> same shape (google_import.py); calendar.app.google short links supported
 export const EVENTS_GOOGLE_IMPORT_ENDPOINT = `${FEED_EVENTS_ENDPOINT}/import/google`;
+// POST { eventbrite_url } -> same shape as the Meetup import (eventbrite_import.py)
+export const EVENTS_EVENTBRITE_IMPORT_ENDPOINT = `${FEED_EVENTS_ENDPOINT}/import/eventbrite`;
 
 /**
- * Events imported from Luma / Meetup keep the original page as event_external_url. When
+ * Events imported from Luma / Meetup / Eventbrite keep the original page as event_external_url. When
  * event_register_external is on (the default), guests register there; the host can switch it off
  * in Registration settings so guests register on SmartLinks360 instead.
  */
-/** "Luma" | "Meetup" | "Google" | "" for a link. */
+/** "Luma" | "Meetup" | "Eventbrite" | "Google" | "" for a link. */
 export const siteOfUrl = (url) => {
   const u = String(url || "");
   if (/^https:\/\/(www\.)?(luma\.com|lu\.ma)\//i.test(u)) return "Luma";
   if (/^https:\/\/(www\.)?meetup\.com\//i.test(u)) return "Meetup";
+  if (/^https:\/\/(www\.)?eventbrite\.(?:[a-z]{2,3}|co\.[a-z]{2}|com\.[a-z]{2})\/e\//i.test(u)) return "Eventbrite";
   if (/^https:\/\/(calendar\.app\.google|calendar\.google\.com|www\.google\.com\/calendar)\b/i.test(u)) return "Google";
   return "";
 };
 
-/** The site guests register on ("Luma" / "Meetup"), or "" when they register on SmartLinks360. */
+/** The site guests register on ("Luma" / "Meetup" / "Eventbrite"), or "" when they register on SmartLinks360. */
 export const externalSite = (event) => {
   const off = event?.event_register_external != null && !Number(event.event_register_external);
   return off ? "" : siteOfUrl(event?.event_external_url);
 };
 
-/** Open the Luma / Meetup page (new tab on the web). */
+/** Open the Luma / Meetup / Eventbrite page (new tab on the web). */
 export function openExternalRegistration(event) {
   const url = event?.event_external_url;
   if (!externalSite(event)) return;
@@ -184,7 +187,7 @@ export async function removeAttendee(eventUid, profileUid) {
  * The request body for creating or editing an event. image:
  *   undefined           leave the image as it is (edit only)
  *   null / "remove"     no image (edit: "remove" deletes the current one)
- *   { remote, uri }     a Luma / Meetup cover the server downloads
+ *   { remote, uri }     a Luma / Meetup / Eventbrite cover the server downloads
  *   { existing, uri }   the image the event already has (edit: unchanged)
  *   { file } (web) or { uri, type, name } (phones)   a new picture, sent as multipart
  */
@@ -372,6 +375,14 @@ export async function importMeetupEvent(meetupUrl) {
   const res = await fetch(EVENTS_MEETUP_IMPORT_ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ meetup_url: meetupUrl }) });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json?.message || "Could not import from Meetup.");
+  return json;
+}
+
+/** Prefill data from a public Eventbrite event page, same shape as importMeetupEvent. Nothing is saved. */
+export async function importEventbriteEvent(eventbriteUrl) {
+  const res = await fetch(EVENTS_EVENTBRITE_IMPORT_ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eventbrite_url: eventbriteUrl }) });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json?.message || "Could not import from Eventbrite.");
   return json;
 }
 
